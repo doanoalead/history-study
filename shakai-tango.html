@@ -1,0 +1,1174 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>社会 単語帳ツール(3年1学期期末対策)</title>
+<style>
+  :root {
+    --bg: #f5f0e8;
+    --card: #ffffff;
+    --primary: #5b4a3f;
+    --accent: #c0956c;
+    --accent-hover: #a87d56;
+    --correct: #4a8c5c;
+    --wrong: #c05050;
+    --text: #333;
+    --text-light: #777;
+    --border: #ddd;
+    --shadow: 0 2px 8px rgba(0,0,0,0.08);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  header {
+    background: var(--primary);
+    color: #fff;
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  header h1 { font-size: 1.05rem; font-weight: 600; letter-spacing: 0.05em; }
+
+  nav { display: flex; gap: 4px; flex-wrap: wrap; }
+  nav button {
+    background: transparent;
+    color: rgba(255,255,255,0.75);
+    border: 1px solid rgba(255,255,255,0.25);
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: all 0.2s;
+  }
+  nav button:hover { background: rgba(255,255,255,0.1); color: #fff; }
+  nav button.active {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+
+  main {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 20px 14px 90px;
+  }
+
+  .section { display: none; }
+  .section.active { display: block; }
+
+  h2 {
+    font-size: 1.05rem;
+    margin-bottom: 14px;
+    padding-bottom: 8px;
+    border-bottom: 2px solid var(--accent);
+    color: var(--primary);
+  }
+  h3 { font-size: 0.95rem; color: var(--primary); margin: 16px 0 8px; }
+
+  .panel {
+    background: var(--card);
+    border-radius: 10px;
+    padding: 16px;
+    box-shadow: var(--shadow);
+    margin-bottom: 16px;
+  }
+
+  button.btn {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    padding: 10px 18px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.95rem;
+    transition: background 0.2s;
+  }
+  button.btn:hover { background: var(--accent-hover); }
+  button.btn:disabled { background: #ccc; cursor: default; }
+  button.btn.secondary {
+    background: #fff;
+    color: var(--primary);
+    border: 1px solid var(--border);
+  }
+  button.btn.secondary:hover { background: #f2ede5; }
+  button.btn.small { padding: 6px 12px; font-size: 0.85rem; }
+  button.btn.danger { background: var(--wrong); }
+
+  select, input[type="text"], input[type="password"], textarea {
+    width: 100%;
+    padding: 9px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 0.95rem;
+    font-family: inherit;
+    background: #fff;
+  }
+  textarea { resize: vertical; }
+  label.field { display: block; font-size: 0.8rem; color: var(--text-light); margin: 10px 0 4px; }
+
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .row > * { flex: none; }
+  .grow { flex: 1 1 auto !important; min-width: 120px; }
+
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .chip {
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: #fff;
+    cursor: pointer;
+    font-size: 0.85rem;
+    color: var(--text-light);
+  }
+  .chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+  /* ─── flashcard ─── */
+  .flashcard {
+    background: var(--card);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+    min-height: 230px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 26px 20px;
+    cursor: pointer;
+    text-align: center;
+    font-size: 1.15rem;
+    line-height: 1.7;
+    user-select: none;
+    position: relative;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .flashcard .side-label {
+    position: absolute;
+    top: 10px;
+    left: 14px;
+    font-size: 0.7rem;
+    color: var(--text-light);
+    letter-spacing: 0.1em;
+  }
+  .flashcard .deck-label {
+    position: absolute;
+    top: 10px;
+    right: 14px;
+    font-size: 0.7rem;
+    color: var(--accent);
+  }
+  .flashcard.back { background: #fdf8ef; }
+  .flashcard .note { font-size: 0.8rem; color: var(--text-light); margin-top: 14px; }
+
+  .progress-text { text-align: center; color: var(--text-light); font-size: 0.85rem; margin: 10px 0; }
+
+  .judge-row { display: flex; gap: 10px; margin-top: 14px; }
+  .judge-row button {
+    flex: 1;
+    padding: 13px;
+    font-size: 1rem;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    color: #fff;
+  }
+  .judge-ok { background: var(--correct); }
+  .judge-ng { background: var(--wrong); }
+
+  /* ─── quiz ─── */
+  .quiz-q {
+    background: var(--card);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+    padding: 24px 20px;
+    font-size: 1.1rem;
+    line-height: 1.8;
+    margin-bottom: 14px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .quiz-result { font-size: 1.05rem; font-weight: 600; margin: 10px 0; text-align: center; }
+  .quiz-result.ok { color: var(--correct); }
+  .quiz-result.ng { color: var(--wrong); }
+  .quiz-answer {
+    background: #fdf8ef;
+    border: 1px dashed var(--accent);
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin: 8px 0;
+    white-space: pre-wrap;
+  }
+
+  /* ─── card list ─── */
+  .card-item {
+    background: var(--card);
+    border-radius: 10px;
+    box-shadow: var(--shadow);
+    padding: 12px 14px;
+    margin-bottom: 10px;
+  }
+  .card-item .q { font-size: 0.95rem; margin-bottom: 4px; white-space: pre-wrap; word-break: break-word; }
+  .card-item .a { font-size: 0.9rem; color: var(--correct); font-weight: 600; white-space: pre-wrap; }
+  .card-item .meta { font-size: 0.72rem; color: var(--text-light); margin-top: 6px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .badge {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    background: #eee;
+    color: var(--text-light);
+  }
+  .badge.deck { background: #efe5d8; color: var(--primary); }
+  .badge.weak { background: #f7dcdc; color: var(--wrong); }
+  .badge.mastered { background: #dcecdf; color: var(--correct); }
+
+  .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+  .stat-box {
+    background: var(--card);
+    border-radius: 10px;
+    box-shadow: var(--shadow);
+    padding: 12px;
+    text-align: center;
+  }
+  .stat-box .num { font-size: 1.5rem; font-weight: 700; color: var(--primary); }
+  .stat-box .lbl { font-size: 0.72rem; color: var(--text-light); }
+
+  .hint { font-size: 0.78rem; color: var(--text-light); line-height: 1.6; margin-top: 6px; }
+  .msg { font-size: 0.85rem; margin-top: 8px; min-height: 1.2em; }
+  .msg.ok { color: var(--correct); }
+  .msg.ng { color: var(--wrong); }
+
+  details.sub { margin-top: 12px; }
+  details.sub summary { cursor: pointer; font-size: 0.9rem; color: var(--primary); font-weight: 600; padding: 4px 0; }
+
+  .drop-zone {
+    border: 2px dashed var(--border);
+    border-radius: 10px;
+    padding: 18px;
+    text-align: center;
+    color: var(--text-light);
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: border-color 0.2s;
+  }
+  .drop-zone.drag { border-color: var(--accent); background: #fdf8ef; }
+  .thumbs { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .thumbs .thumb { position: relative; }
+  .thumbs img { width: 74px; height: 74px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); }
+  .thumbs .del {
+    position: absolute; top: -6px; right: -6px;
+    width: 20px; height: 20px; border-radius: 50%;
+    background: var(--wrong); color: #fff; border: none;
+    font-size: 0.7rem; cursor: pointer; line-height: 1;
+  }
+
+  .spinner {
+    display: inline-block;
+    width: 16px; height: 16px;
+    border: 2px solid rgba(255,255,255,0.4);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    vertical-align: -3px;
+    margin-right: 6px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @media (max-width: 480px) {
+    header h1 { font-size: 0.95rem; }
+    .stats-grid { grid-template-columns: repeat(3, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>社会 単語帳(1学期期末対策)</h1>
+  <nav>
+    <button data-sec="study" class="active">単語帳</button>
+    <button data-sec="quiz">穴埋めテスト</button>
+    <button data-sec="manage">カード管理</button>
+    <button data-sec="ai">AI生成</button>
+  </nav>
+</header>
+
+<main>
+
+<!-- ═══════════ 単語帳 ═══════════ -->
+<section id="sec-study" class="section active">
+  <h2>単語帳モード</h2>
+  <div class="chips" id="study-deck-chips"></div>
+  <div class="row" style="margin-bottom:12px;">
+    <label style="font-size:0.85rem;"><input type="checkbox" id="study-weak-only"> 苦手だけ</label>
+    <label style="font-size:0.85rem;"><input type="checkbox" id="study-reverse"> 答え→問題(逆)</label>
+    <button class="btn small secondary" id="study-shuffle-btn">🔀 シャッフルして開始</button>
+  </div>
+
+  <div id="study-area" style="display:none;">
+    <div class="progress-text" id="study-progress"></div>
+    <div class="flashcard" id="study-card">
+      <span class="side-label" id="study-side">問題</span>
+      <span class="deck-label" id="study-deck-label"></span>
+      <div id="study-text"></div>
+      <div class="note" id="study-note"></div>
+    </div>
+    <p class="hint" style="text-align:center;">カードをタップで裏返し</p>
+    <div class="judge-row" id="study-judge" style="visibility:hidden;">
+      <button class="judge-ng" id="study-ng">✕ まだ</button>
+      <button class="judge-ok" id="study-ok">○ 覚えた</button>
+    </div>
+  </div>
+  <div id="study-done" class="panel" style="display:none; text-align:center;">
+    <p style="font-size:1.1rem; margin-bottom:10px;">🎉 1周おわり!</p>
+    <p id="study-done-stats" style="color:var(--text-light); font-size:0.9rem; margin-bottom:14px;"></p>
+    <button class="btn" id="study-again-btn">もう1周</button>
+    <button class="btn secondary" id="study-weak-btn">✕だけもう1周</button>
+  </div>
+  <div id="study-empty" class="panel" style="text-align:center; color:var(--text-light);"></div>
+</section>
+
+<!-- ═══════════ 穴埋めテスト ═══════════ -->
+<section id="sec-quiz" class="section">
+  <h2>穴埋めテストモード</h2>
+  <div class="chips" id="quiz-deck-chips"></div>
+  <div class="row" style="margin-bottom:12px;">
+    <label style="font-size:0.85rem;"><input type="checkbox" id="quiz-weak-only"> 苦手だけ</label>
+    <select id="quiz-count" style="width:auto;">
+      <option value="10">10問</option>
+      <option value="20" selected>20問</option>
+      <option value="9999">全部</option>
+    </select>
+    <button class="btn small" id="quiz-start-btn">テスト開始</button>
+  </div>
+
+  <div id="quiz-area" style="display:none;">
+    <div class="progress-text" id="quiz-progress"></div>
+    <div class="quiz-q" id="quiz-question"></div>
+    <div class="row">
+      <input type="text" id="quiz-input" class="grow" placeholder="答えを入力(漢字/ひらがなOK)" autocomplete="off">
+      <button class="btn" id="quiz-check-btn">答え合わせ</button>
+    </div>
+    <div style="text-align:center; margin-top:6px;">
+      <button class="btn small secondary" id="quiz-giveup-btn">わからない…答えを見る</button>
+    </div>
+    <div id="quiz-feedback" style="display:none;">
+      <div class="quiz-result" id="quiz-result"></div>
+      <div class="quiz-answer" id="quiz-answer-box"></div>
+      <div class="row" id="quiz-selfjudge" style="display:none; justify-content:center;">
+        <span style="font-size:0.85rem; color:var(--text-light);">自己採点:</span>
+        <button class="btn small" style="background:var(--correct);" id="quiz-self-ok">合ってた○</button>
+        <button class="btn small danger" id="quiz-self-ng">違った✕</button>
+      </div>
+      <div style="text-align:center; margin-top:10px;">
+        <button class="btn" id="quiz-next-btn">次の問題 →</button>
+      </div>
+    </div>
+  </div>
+  <div id="quiz-done" class="panel" style="display:none; text-align:center;">
+    <p style="font-size:1.2rem; margin-bottom:8px;" id="quiz-score"></p>
+    <p style="color:var(--text-light); font-size:0.85rem; margin-bottom:12px;">間違えた問題は「苦手」に記録されました</p>
+    <div id="quiz-wrong-list" style="text-align:left;"></div>
+    <button class="btn" id="quiz-retry-btn" style="margin-top:10px;">間違いだけ再テスト</button>
+  </div>
+</section>
+
+<!-- ═══════════ カード管理 ═══════════ -->
+<section id="sec-manage" class="section">
+  <h2>カード管理</h2>
+
+  <div class="stats-grid">
+    <div class="stat-box"><div class="num" id="stat-total">0</div><div class="lbl">カード数</div></div>
+    <div class="stat-box"><div class="num" id="stat-mastered">0</div><div class="lbl">覚えた</div></div>
+    <div class="stat-box"><div class="num" id="stat-weak">0</div><div class="lbl">苦手</div></div>
+  </div>
+
+  <div class="panel">
+    <h3 style="margin-top:0;">✏️ カードを追加</h3>
+    <label class="field">問題(穴埋め文は空欄を(　　)で書く)</label>
+    <textarea id="add-front" rows="2" placeholder="例: 日本国憲法第25条が保障する、健康で文化的な最低限度の生活を営む権利を(　　)という。"></textarea>
+    <label class="field">答え</label>
+    <input type="text" id="add-back" placeholder="例: 生存権">
+    <div class="row">
+      <div class="grow">
+        <label class="field">デッキ(分類)</label>
+        <input type="text" id="add-deck" list="deck-list" placeholder="公民 / 歴史 など">
+        <datalist id="deck-list"></datalist>
+      </div>
+      <div class="grow">
+        <label class="field">メモ(任意)</label>
+        <input type="text" id="add-note" placeholder="例: 憲法25条">
+      </div>
+    </div>
+    <div style="margin-top:12px;">
+      <button class="btn" id="add-btn">追加する</button>
+      <span class="msg" id="add-msg"></span>
+    </div>
+  </div>
+
+  <details class="sub panel">
+    <summary>📋 まとめて追加(1行=1枚)</summary>
+    <p class="hint">「問題<b>[タブ]</b>答え」または「問題<b>⇔</b>答え」の形式で1行ずつ。Excelからのコピペ(タブ区切り)もOK。</p>
+    <label class="field">デッキ</label>
+    <input type="text" id="bulk-deck" list="deck-list" placeholder="公民">
+    <label class="field">カード</label>
+    <textarea id="bulk-text" rows="6" placeholder="国民主権・基本的人権の尊重・平和主義を日本国憲法の(　　)という。⇔三大原則&#10;アヘン戦争で清に勝利した国は(　　)。⇔イギリス"></textarea>
+    <div style="margin-top:10px;">
+      <button class="btn" id="bulk-btn">まとめて追加</button>
+      <span class="msg" id="bulk-msg"></span>
+    </div>
+  </details>
+
+  <details class="sub panel">
+    <summary>💾 バックアップ / 復元</summary>
+    <div class="row" style="margin-top:8px;">
+      <button class="btn small secondary" id="export-btn">JSONを書き出し(保存)</button>
+      <button class="btn small secondary" id="import-file-btn">JSONを読み込み</button>
+      <input type="file" id="import-file" accept=".json,application/json" style="display:none;">
+    </div>
+    <p class="hint">端末を変えるときや消えると困るときに書き出しておくと安心。</p>
+    <span class="msg" id="backup-msg"></span>
+  </details>
+
+  <h3>カード一覧</h3>
+  <div class="row" style="margin-bottom:10px;">
+    <input type="text" id="search-input" class="grow" placeholder="🔍 検索">
+    <select id="filter-deck" style="width:auto;"><option value="">全デッキ</option></select>
+    <button class="btn small danger" id="delete-deck-btn" title="表示中のデッキを削除">デッキ削除</button>
+  </div>
+  <div id="card-list"></div>
+</section>
+
+<!-- ═══════════ AI生成 ═══════════ -->
+<section id="sec-ai" class="section">
+  <h2>AIでカードを自動生成</h2>
+
+  <div class="panel">
+    <h3 style="margin-top:0;">📷 方法1: プリントの写真から直接生成(APIキー使用)</h3>
+    <p class="hint">AnthropicのAPIキーを設定すると、プリントを撮った写真からこの場でカードを自動生成できます。キーはこの端末のブラウザ内にのみ保存されます。</p>
+    <label class="field">APIキー(sk-ant-...)</label>
+    <div class="row">
+      <input type="password" id="api-key" class="grow" placeholder="sk-ant-api03-...">
+      <button class="btn small secondary" id="save-key-btn">保存</button>
+    </div>
+    <label class="field">生成先デッキ</label>
+    <input type="text" id="ai-deck" list="deck-list" placeholder="公民">
+    <label class="field">プリントの写真(複数OK)</label>
+    <div class="drop-zone" id="drop-zone">タップして写真を選択 / ここにドラッグ&ドロップ</div>
+    <input type="file" id="photo-input" accept="image/*" multiple style="display:none;">
+    <div class="thumbs" id="photo-thumbs"></div>
+    <div style="margin-top:12px;">
+      <button class="btn" id="ai-generate-btn">🤖 カードを自動生成</button>
+      <span class="msg" id="ai-msg"></span>
+    </div>
+    <div id="ai-preview" style="display:none;">
+      <h3>生成されたカード(確認して追加)</h3>
+      <div id="ai-preview-list"></div>
+      <div class="row" style="margin-top:10px;">
+        <button class="btn" id="ai-accept-btn">✅ 全部追加する</button>
+        <button class="btn secondary" id="ai-discard-btn">やめる</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h3 style="margin-top:0;">💬 方法2: APIキーなしで生成(Claudeアプリを使う)</h3>
+    <p class="hint">
+      ① 下のボタンでプロンプトをコピー →
+      ② Claude(無料アプリ/claude.ai)にプリントの写真と一緒に貼り付けて送信 →
+      ③ 返ってきたJSONを下の欄に貼り付けて「取り込む」
+    </p>
+    <button class="btn secondary" id="copy-prompt-btn">📋 プロンプトをコピー</button>
+    <span class="msg" id="copy-msg"></span>
+    <label class="field">AIの返答(JSON)を貼り付け</label>
+    <textarea id="paste-json" rows="6" placeholder='[{"front":"...(　　)...","back":"答え","note":""}]'></textarea>
+    <div class="row" style="margin-top:8px;">
+      <input type="text" id="paste-deck" list="deck-list" placeholder="デッキ名(例: 公民)" style="width:180px;">
+      <button class="btn" id="paste-import-btn">取り込む</button>
+    </div>
+    <span class="msg" id="paste-msg"></span>
+  </div>
+</section>
+
+</main>
+
+<script>
+'use strict';
+
+/* ═══════════ データ ═══════════ */
+const STORAGE_KEY = 'shakaiTangoData_v1';
+
+const STARTER_CARDS = [
+  // 公民: 国民の権利(基本的人権) — 教科書pp.48-72の標準的な範囲のサンプル
+  ["すべての人が生まれながらに持っている、人間らしく生きる権利を(　　)という。", "基本的人権", "憲法11条「侵すことのできない永久の権利」"],
+  ["日本国憲法の三大原則は、国民主権・平和主義と(　　)である。", "基本的人権の尊重", ""],
+  ["自由・権利の濫用を防ぐため、人権は「(　　)」に反しない限り尊重される。", "公共の福祉", "憲法12・13条"],
+  ["法の下の平等など、差別されない権利を(　　)という。", "平等権", "憲法14条"],
+  ["1985年に制定された、雇用における男女差別を禁止する法律は(　　)。", "男女雇用機会均等法", ""],
+  ["1999年に制定された、男女が対等に活躍できる社会を目指す法律は(　　)。", "男女共同参画社会基本法", ""],
+  ["障がいのある人などの生活の障壁を取り除くことを(　　)という。", "バリアフリー", ""],
+  ["最初からだれもが使いやすいように製品や施設を設計する考え方を(　　)という。", "ユニバーサルデザイン", ""],
+  ["1922年、部落差別に苦しむ人々が自らの手で差別からの解放を目指して結成した組織は(　　)。", "全国水平社", ""],
+  ["2019年に制定された、アイヌ民族を先住民族と明記した法律は(　　)。", "アイヌ施策推進法", "アイヌ民族支援法とも"],
+  ["国家から制約を受けずに自由に考え行動できる権利を(　　)という。", "自由権", ""],
+  ["自由権のうち、思想・良心の自由や信教の自由、表現の自由などをまとめて(　　)の自由という。", "精神", ""],
+  ["自由権のうち、奴隷的拘束や苦役からの自由、法定手続きの保障などを(　　)の自由という。", "身体(生命・身体)", ""],
+  ["自由権のうち、居住・移転・職業選択の自由や財産権の保障を(　　)の自由という。", "経済活動", ""],
+  ["人間らしい生活を国に保障してもらう権利をまとめて(　　)という。", "社会権", "20世紀的人権。ワイマール憲法で初めて保障"],
+  ["「健康で文化的な最低限度の生活を営む権利」を(　　)という。", "生存権", "憲法25条"],
+  ["生存権を定めているのは日本国憲法第(　　)条である。", "25", ""],
+  ["社会権のうち、すべての子どもが学校で学べることを保障する権利は(　　)。", "教育を受ける権利", "憲法26条"],
+  ["労働者の権利のうち、労働組合を作る権利を(　　)という。", "団結権", ""],
+  ["労働三権とは、団結権・団体交渉権と(　　)である。", "団体行動権(争議権)", ""],
+  ["選挙で投票したり立候補したりして政治に参加する権利を(　　)という。", "参政権", ""],
+  ["人権が侵害されたとき、国に救済を求める権利をまとめて(　　)という。", "請求権", "裁判を受ける権利など"],
+  ["社会の変化にともなって主張されるようになった、憲法に明記されていない権利を(　　)という。", "新しい人権", ""],
+  ["良好な環境で生活する権利を(　　)という。", "環境権", "日照権など"],
+  ["国や地方公共団体が持つ情報の公開を求める権利を(　　)という。", "知る権利", "情報公開制度"],
+  ["私生活に関する情報を勝手に公開されない権利を(　　)の権利という。", "プライバシー", "個人情報保護制度"],
+  ["医療において、患者が十分な説明を受けたうえで治療方法に同意することを(　　)という。", "インフォームド・コンセント", "自己決定権に関連"],
+  ["自分の生き方や生活のしかたを自分で決める権利を(　　)という。", "自己決定権", ""],
+];
+
+let state = { cards: [], apiKey: '' };
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) { state = JSON.parse(raw); return; }
+  } catch (e) { console.error(e); }
+  // 初回: 公民スターターを投入
+  state.cards = STARTER_CARDS.map(([front, back, note]) =>
+    makeCard(front, back, '公民(サンプル)', note));
+  save();
+}
+function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+function makeCard(front, back, deck, note) {
+  return {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+    front: front.trim(), back: back.trim(),
+    deck: (deck || 'その他').trim() || 'その他',
+    note: (note || '').trim(),
+    ok: 0, ng: 0,
+  };
+}
+function isWeak(c)     { return c.ng > 0 && c.ng >= c.ok; }
+function isMastered(c) { return c.ok >= 2 && c.ok > c.ng; }
+function decks() { return [...new Set(state.cards.map(c => c.deck))]; }
+
+/* ═══════════ 共通UI ═══════════ */
+const $ = id => document.getElementById(id);
+
+document.querySelectorAll('nav button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    btn.classList.add('active');
+    $('sec-' + btn.dataset.sec).classList.add('active');
+    refreshAll();
+  });
+});
+
+function renderDeckChips(containerId, selected) {
+  const el = $(containerId);
+  const all = ['(全部)', ...decks()];
+  el.innerHTML = '';
+  all.forEach(d => {
+    const b = document.createElement('button');
+    b.className = 'chip' + ((d === selected) ? ' active' : '');
+    b.textContent = d;
+    b.addEventListener('click', () => {
+      el.dataset.selected = d;
+      renderDeckChips(containerId, d);
+    });
+    el.appendChild(b);
+  });
+  el.dataset.selected = selected;
+}
+function chipDeck(containerId) {
+  const d = $(containerId).dataset.selected || '(全部)';
+  return d === '(全部)' ? null : d;
+}
+function refreshDeckDatalist() {
+  $('deck-list').innerHTML = decks().map(d => `<option value="${escAttr(d)}">`).join('');
+  const sel = $('filter-deck');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">全デッキ</option>' + decks().map(d => `<option value="${escAttr(d)}">${escHtml(d)}</option>`).join('');
+  sel.value = cur;
+}
+function escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function escAttr(s) { return escHtml(s).replace(/"/g,'&quot;'); }
+
+function flashMsg(id, text, ok) {
+  const el = $(id);
+  el.textContent = text;
+  el.className = 'msg ' + (ok ? 'ok' : 'ng');
+  setTimeout(() => { el.textContent = ''; }, 4000);
+}
+
+function updateStudyEmpty() {
+  $('study-empty').textContent = state.cards.length > 0
+    ? '「🔀 シャッフルして開始」を押すとスタート!'
+    : 'カードがありません。「カード管理」か「AI生成」で追加してください。';
+}
+
+function refreshAll() {
+  updateStudyEmpty();
+  refreshDeckDatalist();
+  renderDeckChips('study-deck-chips', $('study-deck-chips').dataset.selected || '(全部)');
+  renderDeckChips('quiz-deck-chips', $('quiz-deck-chips').dataset.selected || '(全部)');
+  renderStats();
+  renderCardList();
+}
+
+/* ═══════════ 単語帳モード ═══════════ */
+let studyQueue = [], studyIdx = 0, studyShowingBack = false, studyWrongCards = [];
+
+$('study-shuffle-btn').addEventListener('click', () => startStudy(null));
+$('study-again-btn').addEventListener('click', () => startStudy(null));
+$('study-weak-btn').addEventListener('click', () => {
+  if (studyWrongCards.length === 0) { startStudy(null); return; }
+  startStudy([...studyWrongCards]);
+});
+
+function studyPool() {
+  const deck = chipDeck('study-deck-chips');
+  let pool = state.cards.filter(c => !deck || c.deck === deck);
+  if ($('study-weak-only').checked) pool = pool.filter(isWeak);
+  return pool;
+}
+
+function startStudy(queue) {
+  studyQueue = queue || shuffle(studyPool());
+  studyIdx = 0; studyWrongCards = [];
+  const has = studyQueue.length > 0;
+  $('study-area').style.display = has ? '' : 'none';
+  $('study-done').style.display = 'none';
+  $('study-empty').style.display = has ? 'none' : '';
+  if (has) showStudyCard();
+}
+
+function showStudyCard() {
+  const c = studyQueue[studyIdx];
+  studyShowingBack = false;
+  $('study-progress').textContent = `${studyIdx + 1} / ${studyQueue.length}`;
+  renderStudyFace(c);
+}
+function renderStudyFace(c) {
+  const rev = $('study-reverse').checked;
+  const front = rev ? c.back : c.front;
+  const back  = rev ? c.front : c.back;
+  const card = $('study-card');
+  card.classList.toggle('back', studyShowingBack);
+  $('study-side').textContent = studyShowingBack ? '答え' : '問題';
+  $('study-deck-label').textContent = c.deck;
+  $('study-text').textContent = studyShowingBack ? back : front;
+  $('study-note').textContent = (studyShowingBack && c.note) ? '📝 ' + c.note : '';
+  $('study-judge').style.visibility = studyShowingBack ? 'visible' : 'hidden';
+}
+$('study-card').addEventListener('click', () => {
+  if (studyQueue.length === 0) return;
+  studyShowingBack = !studyShowingBack;
+  renderStudyFace(studyQueue[studyIdx]);
+});
+$('study-ok').addEventListener('click', () => judgeStudy(true));
+$('study-ng').addEventListener('click', () => judgeStudy(false));
+
+function judgeStudy(ok) {
+  const c = studyQueue[studyIdx];
+  if (ok) c.ok++; else { c.ng++; studyWrongCards.push(c); }
+  save();
+  studyIdx++;
+  if (studyIdx >= studyQueue.length) {
+    $('study-area').style.display = 'none';
+    $('study-done').style.display = '';
+    const n = studyQueue.length, w = studyWrongCards.length;
+    $('study-done-stats').textContent = `${n}枚中 ○${n - w}枚 / ✕${w}枚`;
+    $('study-weak-btn').style.display = w > 0 ? '' : 'none';
+  } else {
+    showStudyCard();
+  }
+}
+
+/* ═══════════ 穴埋めテスト ═══════════ */
+let quizQueue = [], quizIdx = 0, quizWrong = [], quizAnswered = false;
+
+$('quiz-start-btn').addEventListener('click', () => {
+  const deck = chipDeck('quiz-deck-chips');
+  let pool = state.cards.filter(c => !deck || c.deck === deck);
+  if ($('quiz-weak-only').checked) pool = pool.filter(isWeak);
+  const n = parseInt($('quiz-count').value, 10);
+  startQuiz(shuffle(pool).slice(0, n));
+});
+$('quiz-retry-btn').addEventListener('click', () => startQuiz(shuffle([...quizWrong])));
+
+function startQuiz(queue) {
+  quizQueue = queue; quizIdx = 0; quizWrong = [];
+  $('quiz-done').style.display = 'none';
+  if (quizQueue.length === 0) {
+    $('quiz-area').style.display = 'none';
+    alert('対象のカードがありません');
+    return;
+  }
+  $('quiz-area').style.display = '';
+  showQuizQ();
+}
+function showQuizQ() {
+  const c = quizQueue[quizIdx];
+  quizAnswered = false;
+  $('quiz-progress').textContent = `第 ${quizIdx + 1} 問 / ${quizQueue.length} 問`;
+  $('quiz-question').textContent = c.front;
+  $('quiz-input').value = '';
+  $('quiz-input').disabled = false;
+  $('quiz-feedback').style.display = 'none';
+  $('quiz-selfjudge').style.display = 'none';
+  $('quiz-input').focus();
+}
+
+function normalize(s) {
+  return String(s).normalize('NFKC')
+    .replace(/[\s　、。・()（）「」]/g, '')
+    .replace(/[ァ-ヶ]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60)) // カタカナ→ひらがな
+    .toLowerCase();
+}
+function answerMatches(input, answer) {
+  const a = normalize(answer), i = normalize(input);
+  if (!i) return false;
+  if (a === i) return true;
+  // 「団体行動権(争議権)」のように括弧で別解を書いた場合に対応
+  const alts = String(answer).split(/[(（)）/・]/).map(normalize).filter(x => x.length > 0);
+  return alts.includes(i);
+}
+
+$('quiz-check-btn').addEventListener('click', checkQuiz);
+$('quiz-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); quizAnswered ? nextQuiz() : checkQuiz(); }
+});
+$('quiz-giveup-btn').addEventListener('click', () => {
+  if (quizAnswered) return;
+  finishQuizQ(false, true);
+});
+
+function checkQuiz() {
+  if (quizAnswered) return;
+  const c = quizQueue[quizIdx];
+  const input = $('quiz-input').value;
+  if (!input.trim()) { $('quiz-input').focus(); return; }
+  const hit = answerMatches(input, c.back);
+  finishQuizQ(hit, false, !hit);
+}
+
+function finishQuizQ(correct, gaveUp, offerSelfJudge) {
+  quizAnswered = true;
+  const c = quizQueue[quizIdx];
+  $('quiz-input').disabled = true;
+  $('quiz-feedback').style.display = '';
+  const res = $('quiz-result');
+  if (correct) {
+    res.textContent = '⭕ 正解!';
+    res.className = 'quiz-result ok';
+    c.ok++;
+  } else {
+    res.textContent = gaveUp ? '答えはこちら' : '❌ 不正解…';
+    res.className = 'quiz-result ng';
+    c.ng++;
+    quizWrong.push(c);
+  }
+  $('quiz-answer-box').textContent = '答え: ' + c.back + (c.note ? '\n📝 ' + c.note : '');
+  // 表記ゆれで✕になった場合、自己採点で○に訂正できる
+  $('quiz-selfjudge').style.display = (offerSelfJudge && !correct) ? '' : 'none';
+  save();
+}
+$('quiz-self-ok').addEventListener('click', () => {
+  const c = quizQueue[quizIdx];
+  c.ng = Math.max(0, c.ng - 1); c.ok++;
+  const i = quizWrong.indexOf(c);
+  if (i >= 0) quizWrong.splice(i, 1);
+  save();
+  $('quiz-result').textContent = '⭕ 正解に訂正!';
+  $('quiz-result').className = 'quiz-result ok';
+  $('quiz-selfjudge').style.display = 'none';
+});
+$('quiz-self-ng').addEventListener('click', () => { $('quiz-selfjudge').style.display = 'none'; });
+
+$('quiz-next-btn').addEventListener('click', nextQuiz);
+function nextQuiz() {
+  quizIdx++;
+  if (quizIdx >= quizQueue.length) {
+    $('quiz-area').style.display = 'none';
+    $('quiz-done').style.display = '';
+    const n = quizQueue.length, w = quizWrong.length;
+    $('quiz-score').textContent = `結果: ${n - w} / ${n} 問正解`;
+    $('quiz-wrong-list').innerHTML = quizWrong.map(c =>
+      `<div class="card-item"><div class="q">${escHtml(c.front)}</div><div class="a">→ ${escHtml(c.back)}</div></div>`).join('');
+    $('quiz-retry-btn').style.display = w > 0 ? '' : 'none';
+  } else {
+    showQuizQ();
+  }
+}
+
+/* ═══════════ カード管理 ═══════════ */
+$('add-btn').addEventListener('click', () => {
+  const f = $('add-front').value.trim(), b = $('add-back').value.trim();
+  if (!f || !b) { flashMsg('add-msg', '問題と答えを入力してください', false); return; }
+  state.cards.push(makeCard(f, b, $('add-deck').value, $('add-note').value));
+  save();
+  $('add-front').value = ''; $('add-back').value = ''; $('add-note').value = '';
+  flashMsg('add-msg', '追加しました!', true);
+  refreshAll();
+});
+
+$('bulk-btn').addEventListener('click', () => {
+  const deck = $('bulk-deck').value.trim() || 'その他';
+  const lines = $('bulk-text').value.split('\n').map(l => l.trim()).filter(Boolean);
+  let added = 0;
+  lines.forEach(line => {
+    let parts = line.includes('\t') ? line.split('\t') : line.split('⇔');
+    if (parts.length >= 2 && parts[0].trim() && parts[1].trim()) {
+      state.cards.push(makeCard(parts[0], parts[1], deck, parts[2] || ''));
+      added++;
+    }
+  });
+  save();
+  flashMsg('bulk-msg', added > 0 ? `${added}枚追加しました!` : '追加できる行がありません(形式を確認)', added > 0);
+  if (added) $('bulk-text').value = '';
+  refreshAll();
+});
+
+$('search-input').addEventListener('input', renderCardList);
+$('filter-deck').addEventListener('change', renderCardList);
+
+$('delete-deck-btn').addEventListener('click', () => {
+  const deck = $('filter-deck').value;
+  if (!deck) { alert('削除するデッキを「全デッキ」以外から選んでください'); return; }
+  const n = state.cards.filter(c => c.deck === deck).length;
+  if (!confirm(`デッキ「${deck}」のカード${n}枚をすべて削除しますか?`)) return;
+  state.cards = state.cards.filter(c => c.deck !== deck);
+  save();
+  $('filter-deck').value = '';
+  refreshAll();
+});
+
+function renderStats() {
+  $('stat-total').textContent = state.cards.length;
+  $('stat-mastered').textContent = state.cards.filter(isMastered).length;
+  $('stat-weak').textContent = state.cards.filter(isWeak).length;
+}
+
+function renderCardList() {
+  const q = normalize($('search-input').value);
+  const deck = $('filter-deck').value;
+  const el = $('card-list');
+  const items = state.cards.filter(c =>
+    (!deck || c.deck === deck) &&
+    (!q || normalize(c.front).includes(q) || normalize(c.back).includes(q)));
+  el.innerHTML = items.length ? '' : '<p class="hint">カードがありません</p>';
+  items.slice().reverse().forEach(c => {
+    const div = document.createElement('div');
+    div.className = 'card-item';
+    const badges =
+      `<span class="badge deck">${escHtml(c.deck)}</span>` +
+      (isWeak(c) ? '<span class="badge weak">苦手</span>' : '') +
+      (isMastered(c) ? '<span class="badge mastered">覚えた</span>' : '');
+    div.innerHTML =
+      `<div class="q">${escHtml(c.front)}</div>` +
+      `<div class="a">→ ${escHtml(c.back)}</div>` +
+      (c.note ? `<div class="meta">📝 ${escHtml(c.note)}</div>` : '') +
+      `<div class="meta">${badges}<span>○${c.ok} ✕${c.ng}</span>` +
+      `<button class="btn small secondary" data-act="edit">編集</button>` +
+      `<button class="btn small danger" data-act="del">削除</button></div>`;
+    div.querySelector('[data-act="del"]').addEventListener('click', () => {
+      if (!confirm('このカードを削除しますか?')) return;
+      state.cards = state.cards.filter(x => x.id !== c.id);
+      save(); refreshAll();
+    });
+    div.querySelector('[data-act="edit"]').addEventListener('click', () => {
+      const nf = prompt('問題:', c.front); if (nf === null) return;
+      const nb = prompt('答え:', c.back);  if (nb === null) return;
+      const nn = prompt('メモ:', c.note);
+      if (nf.trim()) c.front = nf.trim();
+      if (nb.trim()) c.back = nb.trim();
+      if (nn !== null) c.note = nn.trim();
+      save(); refreshAll();
+    });
+    el.appendChild(div);
+  });
+}
+
+/* ─── バックアップ ─── */
+$('export-btn').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify({ cards: state.cards }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `shakai-tango-${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+$('import-file-btn').addEventListener('click', () => $('import-file').click());
+$('import-file').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    const cards = Array.isArray(data) ? data : data.cards;
+    if (!Array.isArray(cards)) throw new Error('形式が違います');
+    let added = 0;
+    cards.forEach(c => {
+      if (c && c.front && c.back) {
+        state.cards.push({ ...makeCard(c.front, c.back, c.deck, c.note), ok: c.ok|0, ng: c.ng|0 });
+        added++;
+      }
+    });
+    save(); refreshAll();
+    flashMsg('backup-msg', `${added}枚読み込みました`, true);
+  } catch (err) {
+    flashMsg('backup-msg', '読み込み失敗: ' + err.message, false);
+  }
+  e.target.value = '';
+});
+
+/* ═══════════ AI生成 ═══════════ */
+const AI_INSTRUCTION = `あなたは中学3年生の社会科(公民・歴史)のテスト対策を手伝う先生です。
+添付されたプリント/教科書の写真から、期末テストの「穴埋めで単語を問う問題」の対策用フラッシュカードを作ってください。
+
+ルール:
+- 写真の中の重要語句(太字・空欄・キーワード)を1枚につき1つ選ぶ
+- frontは「本文の文をもとにした穴埋め文」。空欄は(　　)で表す
+- backは空欄に入る答えの単語(教科書の表記どおり)
+- noteには補足(関連する条文番号・年号・言い換え)を短く。なければ空文字
+- 写真に写っている内容だけから作る(推測で範囲外の内容を足さない)
+- 重要語句はできるだけ全部拾う
+
+出力は次のJSON配列だけをコードブロックで返してください:
+[{"front":"...(　　)...","back":"答え","note":"補足"}]`;
+
+/* ─── 方法2: プロンプトコピー & JSON貼り付け ─── */
+$('copy-prompt-btn').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(AI_INSTRUCTION);
+    flashMsg('copy-msg', 'コピーしました! Claudeに写真と一緒に貼り付けてください', true);
+  } catch {
+    prompt('コピーできませんでした。手動でコピーしてください:', AI_INSTRUCTION);
+  }
+});
+
+$('paste-import-btn').addEventListener('click', () => {
+  const raw = $('paste-json').value.trim();
+  if (!raw) { flashMsg('paste-msg', 'JSONを貼り付けてください', false); return; }
+  try {
+    const cards = extractCardsJson(raw);
+    const deck = $('paste-deck').value.trim() || '公民';
+    cards.forEach(c => state.cards.push(makeCard(c.front, c.back, deck, c.note)));
+    save(); refreshAll();
+    $('paste-json').value = '';
+    flashMsg('paste-msg', `${cards.length}枚取り込みました!`, true);
+  } catch (err) {
+    flashMsg('paste-msg', '取り込み失敗: ' + err.message, false);
+  }
+});
+
+function extractCardsJson(text) {
+  // コードブロックや前後の文章に包まれていても配列部分を取り出す
+  let raw = text;
+  const block = text.match(/```(?:json)?\s*([\s\S]*?)```/);
+  if (block) raw = block[1];
+  const start = raw.indexOf('['), end = raw.lastIndexOf(']');
+  if (start < 0 || end <= start) throw new Error('JSON配列が見つかりません');
+  const arr = JSON.parse(raw.slice(start, end + 1));
+  const cards = arr.filter(c => c && typeof c.front === 'string' && typeof c.back === 'string' && c.front.trim() && c.back.trim());
+  if (cards.length === 0) throw new Error('カードが0枚でした');
+  return cards;
+}
+
+/* ─── 方法1: API直接生成 ─── */
+let photos = []; // {dataUrl, mediaType, b64}
+
+$('api-key').value = '';
+$('save-key-btn').addEventListener('click', () => {
+  state.apiKey = $('api-key').value.trim();
+  save();
+  flashMsg('ai-msg', state.apiKey ? 'キーを保存しました' : 'キーを削除しました', true);
+});
+
+const dz = $('drop-zone');
+dz.addEventListener('click', () => $('photo-input').click());
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+dz.addEventListener('drop', e => {
+  e.preventDefault(); dz.classList.remove('drag');
+  addPhotos([...e.dataTransfer.files]);
+});
+$('photo-input').addEventListener('change', e => { addPhotos([...e.target.files]); e.target.value = ''; });
+
+async function addPhotos(files) {
+  for (const f of files.filter(f => f.type.startsWith('image/'))) {
+    const resized = await resizeImage(f, 2400);
+    photos.push(resized);
+  }
+  renderThumbs();
+}
+function renderThumbs() {
+  const el = $('photo-thumbs');
+  el.innerHTML = '';
+  photos.forEach((p, i) => {
+    const d = document.createElement('div');
+    d.className = 'thumb';
+    d.innerHTML = `<img src="${p.dataUrl}"><button class="del">✕</button>`;
+    d.querySelector('.del').addEventListener('click', () => { photos.splice(i, 1); renderThumbs(); });
+    el.appendChild(d);
+  });
+}
+
+function resizeImage(file, maxEdge) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      let { width: w, height: h } = img;
+      const scale = Math.min(1, maxEdge / Math.max(w, h));
+      w = Math.round(w * scale); h = Math.round(h * scale);
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
+      resolve({ dataUrl, mediaType: 'image/jpeg', b64: dataUrl.split(',')[1] });
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('画像を読み込めません')); };
+    img.src = url;
+  });
+}
+
+let aiCards = [];
+
+$('ai-generate-btn').addEventListener('click', async () => {
+  const key = state.apiKey || $('api-key').value.trim();
+  if (!key) { flashMsg('ai-msg', 'APIキーを入力してください(なければ方法2を使ってね)', false); return; }
+  if (photos.length === 0) { flashMsg('ai-msg', '写真を選択してください', false); return; }
+
+  const btn = $('ai-generate-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>生成中…(30秒〜数分かかります)';
+  $('ai-preview').style.display = 'none';
+  $('ai-msg').textContent = '';
+
+  try {
+    const content = photos.map(p => ({
+      type: 'image',
+      source: { type: 'base64', media_type: p.mediaType, data: p.b64 },
+    }));
+    content.push({ type: 'text', text: AI_INSTRUCTION });
+
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'x-api-key': key,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: 'claude-opus-4-8',
+        max_tokens: 16000,
+        output_config: {
+          format: {
+            type: 'json_schema',
+            schema: {
+              type: 'object',
+              properties: {
+                cards: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      front: { type: 'string' },
+                      back:  { type: 'string' },
+                      note:  { type: 'string' },
+                    },
+                    required: ['front', 'back', 'note'],
+                    additionalProperties: false,
+                  },
+                },
+              },
+              required: ['cards'],
+              additionalProperties: false,
+            },
+          },
+        },
+        messages: [{ role: 'user', content }],
+      }),
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      const msg = err.error?.message || `HTTP ${res.status}`;
+      if (res.status === 401) throw new Error('APIキーが正しくありません');
+      if (res.status === 429) throw new Error('利用制限中です。少し待って再実行してください');
+      throw new Error(msg);
+    }
+    const data = await res.json();
+    if (data.stop_reason === 'refusal') throw new Error('AIが処理を拒否しました。別の写真で試してください');
+    const textBlock = (data.content || []).find(b => b.type === 'text');
+    if (!textBlock) throw new Error('AIの返答にテキストがありません');
+    const parsed = JSON.parse(textBlock.text);
+    aiCards = (parsed.cards || []).filter(c => c.front && c.back);
+    if (aiCards.length === 0) throw new Error('カードを生成できませんでした');
+
+    $('ai-preview').style.display = '';
+    $('ai-preview-list').innerHTML = aiCards.map(c =>
+      `<div class="card-item"><div class="q">${escHtml(c.front)}</div><div class="a">→ ${escHtml(c.back)}</div>` +
+      (c.note ? `<div class="meta">📝 ${escHtml(c.note)}</div>` : '') + `</div>`).join('');
+    flashMsg('ai-msg', `${aiCards.length}枚生成しました。内容を確認して追加してください`, true);
+  } catch (err) {
+    flashMsg('ai-msg', 'エラー: ' + err.message, false);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '🤖 カードを自動生成';
+  }
+});
+
+$('ai-accept-btn').addEventListener('click', () => {
+  const deck = $('ai-deck').value.trim() || '公民';
+  aiCards.forEach(c => state.cards.push(makeCard(c.front, c.back, deck, c.note)));
+  save(); refreshAll();
+  aiCards = []; photos = [];
+  renderThumbs();
+  $('ai-preview').style.display = 'none';
+  flashMsg('ai-msg', 'カードを追加しました! 「単語帳」タブで勉強できます', true);
+});
+$('ai-discard-btn').addEventListener('click', () => {
+  aiCards = [];
+  $('ai-preview').style.display = 'none';
+});
+
+/* ═══════════ util ═══════════ */
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/* ═══════════ init ═══════════ */
+load();
+if (state.apiKey) $('api-key').value = state.apiKey;
+refreshAll();
+</script>
+</body>
+</html>
