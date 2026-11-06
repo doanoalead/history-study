@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>アナログTVエフェクト - 映像グリッチツール</title>
+<style>
+:root {
+  --bg: #0f0f1a;
+  --bg-surface: #1a1a2e;
+  --card: #16213e;
+  --primary: #e94560;
+  --primary-hover: #d63851;
+  --primary-dim: rgba(233,69,96,0.15);
+  --accent: #533483;
+  --text: #e8e8e8;
+  --text-light: #a0a0b0;
+  --text-muted: #5c5c70;
+  --border: #2a2a4a;
+  --radius: 10px;
+  --radius-sm: 6px;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  line-height: 1.5;
+}
+header {
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border);
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.app-title { font-size: 1.1em; font-weight: 700; color: var(--primary); letter-spacing: 0.5px; }
+.app-sub { font-size: 0.8em; color: var(--text-light); }
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 16px;
+  padding: 16px;
+  max-width: 1500px;
+  margin: 0 auto;
+}
+@media (max-width: 860px) { main { grid-template-columns: minmax(0, 1fr); } }
+
+.stage {
+  background: #000;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  position: relative;
+}
+.stage canvas { max-width: 100%; max-height: 100%; display: block; }
+.stage.drag { outline: 3px dashed var(--primary); outline-offset: -8px; }
+.rec-badge {
+  position: absolute; top: 10px; left: 12px;
+  background: rgba(0,0,0,0.65); color: #ff4d4d;
+  font-weight: 700; font-size: 0.85em;
+  padding: 3px 10px; border-radius: 99px;
+  display: none;
+}
+.rec-badge.on { display: block; }
+
+.transport {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.seek { flex: 1; min-width: 160px; }
+.time { font-variant-numeric: tabular-nums; font-size: 0.85em; color: var(--text-light); min-width: 92px; text-align: right; }
+
+button, .btn {
+  font: inherit;
+  font-size: 0.88em;
+  padding: 7px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s;
+}
+button:hover, .btn:hover { border-color: var(--primary); }
+button:disabled { opacity: 0.4; cursor: not-allowed; border-color: var(--border); }
+button.primary { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 700; }
+button.primary:hover { background: var(--primary-hover); }
+button.active { background: var(--primary-dim); border-color: var(--primary); }
+input[type=file] { display: none; }
+label.chk { display: inline-flex; align-items: center; gap: 4px; font-size: 0.85em; color: var(--text-light); cursor: pointer; }
+
+.export {
+  margin-top: 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.export .info { font-size: 0.8em; color: var(--text-light); flex-basis: 100%; }
+.progress { flex: 1; min-width: 120px; height: 6px; background: var(--border); border-radius: 99px; overflow: hidden; }
+.progress > div { height: 100%; width: 0; background: var(--primary); transition: width 0.2s linear; }
+
+aside {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px;
+  align-self: start;
+  max-height: calc(100vh - 90px);
+  overflow-y: auto;
+}
+.presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.presets button { font-size: 0.8em; padding: 5px 9px; }
+.group-title {
+  font-size: 0.78em; font-weight: 700; color: var(--primary);
+  letter-spacing: 1px; margin: 14px 0 6px;
+  border-bottom: 1px solid var(--border); padding-bottom: 3px;
+}
+.ctrl { margin: 6px 0; }
+.ctrl .row { display: flex; justify-content: space-between; font-size: 0.82em; }
+.ctrl .row span:last-child { color: var(--text-light); font-variant-numeric: tabular-nums; }
+input[type=range] { width: 100%; accent-color: var(--primary); }
+.hint { font-size: 0.75em; color: var(--text-muted); margin-top: 10px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<header>
+  <div class="app-title">📺 アナログTVエフェクト</div>
+  <div class="app-sub">動画にブラウン管・VHS風のノイズ／グリッチ／歪みを追加して書き出し</div>
+</header>
+
+<main>
+  <section>
+    <div class="stage" id="stage">
+      <canvas id="view"></canvas>
+      <div class="rec-badge" id="recBadge">● REC</div>
+    </div>
+
+    <div class="transport">
+      <label class="btn" for="file">📂 動画を開く</label>
+      <input type="file" id="file" accept="video/*">
+      <button id="playBtn" disabled>▶ 再生</button>
+      <input type="range" class="seek" id="seek" min="0" max="1000" value="0" disabled>
+      <span class="time" id="time">0:00 / 0:00</span>
+      <label class="chk"><input type="checkbox" id="loop" checked> ループ</label>
+      <label class="chk"><input type="checkbox" id="mute"> ミュート</label>
+      <button id="compareBtn" title="押している間だけ元映像を表示">⇄ 元映像（長押し）</button>
+    </div>
+
+    <div class="export">
+      <button class="primary" id="recBtn" disabled>⏺ 書き出し（最初から最後まで）</button>
+      <button id="stopBtn" disabled>■ 途中で止めて保存</button>
+      <button id="snapBtn">📷 静止画PNG</button>
+      <div class="progress"><div id="progBar"></div></div>
+      <div class="info" id="exportInfo">
+        書き出しは等速で再生しながら録画します（30秒の動画なら30秒かかります）。録画中はこのタブを表示したままにしてください。
+      </div>
+    </div>
+  </section>
+
+  <aside>
+    <div class="presets" id="presets"></div>
+    <div id="controls"></div>
+    <div class="hint">
+      ・動画はページのどこにでもドラッグ＆ドロップで読み込めます<br>
+      ・スペースキーで再生／停止<br>
+      ・処理はすべてブラウザ内で行われ、動画はどこにも送信されません<br>
+      ・長辺1920pxを超える動画は1920pxに縮小して処理します
+    </div>
+  </aside>
+</main>
+
+<video id="video" playsinline crossorigin="anonymous" style="display:none"></video>
+
+<script id="vs" type="x-shader/x-vertex">
+attribute vec2 aPos;
+varying vec2 vUv;
+void main() {
+  vUv = aPos * 0.5 + 0.5;
+  gl_Position = vec4(aPos, 0.0, 1.0);
+}
+</script>
+
+<script id="fs" type="x-shader/x-fragment">
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D uTex;
+uniform vec2 uRes;
+uniform float uTime, uSeed, uBypass;
+uniform float uCurve, uScan, uLines, uMask, uVignette, uFlicker;
+uniform float uNoise, uJitter, uWave, uTrack, uRoll;
+uniform float uRgb, uBleed, uGhost, uSat, uGlitch;
+
+const mat3 toYIQ = mat3(0.299, 0.596, 0.211, 0.587, -0.274, -0.523, 0.114, -0.322, 0.312);
+const mat3 toRGB = mat3(1.0, 1.0, 1.0, 0.956, -0.272, -1.106, 0.621, -0.647, 1.703);
+
+float h11(float p) { p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
+float h21(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+float vn(float x) { float i = floor(x), f = fract(x); return mix(h11(i), h11(i + 1.0), f * f * (3.0 - 2.0 * f)); }
+
+vec3 tex(vec2 uv) {
+  if (uv.x < 0.0 || uv.x > 1.0) return vec3(0.0);
+  return texture2D(uTex, uv).rgb;
+}
+
+void main() {
+  if (uBypass > 0.5) { gl_FragColor = vec4(texture2D(uTex, vUv).rgb, 1.0); return; }
+  float t = uTime;
+
+  // ブラウン管の湾曲
+  vec2 c = vUv * 2.0 - 1.0;
+  c *= 1.0 + dot(c, c) * uCurve * 0.12;
+  vec2 suv = c * 0.5 + 0.5;
+  if (suv.x < 0.0 || suv.x > 1.0 || suv.y < 0.0 || suv.y > 1.0) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+  vec2 uv = suv;
+
+  // 垂直同期ずれ（ロール）
+  float slip = step(0.93, h11(floor(t * 1.5) + uSeed)) * uRoll;
+  uv.y = fract(uv.y + t * uRoll * uRoll * 0.8 + slip * vn(t * 4.0) * 0.4);
+  float vbi = smoothstep(0.0, 0.025, uv.y) * smoothstep(1.0, 0.975, uv.y);
+  float vbiMix = min(uRoll * 6.0, 1.0);
+
+  // 走査線ごとの横ブレ
+  float lineY = floor(uv.y * uRes.y * 0.5);
+  float jit = (h21(vec2(lineY, floor(t * 60.0))) - 0.5) * uJitter * uJitter * 0.015;
+
+  // ゆらぎ
+  float wav = (vn(uv.y * 6.0 + t * 2.0) - 0.5) * uWave * 0.04
+            + sin(uv.y * 80.0 + t * 10.0) * uWave * 0.002;
+
+  // ブロック状のグリッチ
+  float gt = floor(t * 10.0);
+  float gOn = step(1.0 - uGlitch * 0.4, h11(gt * 1.37 + uSeed));
+  float bands = 4.0 + floor(h11(gt + 7.0) * 24.0);
+  float bId = floor(uv.y * bands);
+  float bHit = gOn * step(0.55, h21(vec2(bId, gt + uSeed)));
+  float gOff = (h21(vec2(bId + 3.0, gt)) - 0.5) * 0.3 * bHit * uGlitch;
+
+  // VHSのトラッキングノイズ帯
+  float tp = fract(t * 0.11 + uSeed);
+  float td = abs(uv.y - tp); td = min(td, 1.0 - td);
+  float tr = smoothstep(0.07, 0.0, td) * uTrack;
+  float trOff = (h21(vec2(floor(uv.y * uRes.y), t)) - 0.5) * tr * 0.06;
+
+  uv.x += jit + wav + gOff + trOff;
+
+  // RGBずれ
+  float ca = uRgb * 0.006 + bHit * uGlitch * 0.02;
+  vec3 col;
+  col.r = tex(uv + vec2(ca, 0.0)).r;
+  col.g = tex(uv).g;
+  col.b = tex(uv - vec2(ca, 0.0)).b;
+
+  // 色にじみ（輝度はシャープ、色差だけ横に流れる）
+  if (uBleed > 0.0) {
+    vec3 acc = vec3(0.0);
+    float w = uBleed * 0.012;
+    for (int i = 0; i < 8; i++) acc += tex(uv - vec2(float(i) / 7.0 * w, 0.0));
+    acc /= 8.0;
+    vec3 yiq = toYIQ * col;
+    yiq.yz = mix(yiq.yz, (toYIQ * acc).yz, min(1.0, uBleed * 1.5));
+    col = toRGB * yiq;
+  }
+
+  // ゴースト（多重像）
+  col += tex(uv - vec2(0.012 + uGhost * 0.02, 0.0)) * uGhost * 0.45;
+  col /= 1.0 + uGhost * 0.3;
+
+  // 彩度
+  float l = dot(col, vec3(0.299, 0.587, 0.114));
+  col = mix(vec3(l), col, uSat);
+
+  // グリッチ時の色チャンネル入れ替え
+  if (bHit > 0.5 && h21(vec2(bId, gt + 9.0)) > 0.8) col = mix(col, col.brg, uGlitch);
+
+  // 砂嵐・トラッキング帯のノイズ
+  float n = h21(vUv * uRes + fract(t * 13.7) * vec2(731.0, 197.0));
+  col += tr * (n * 0.9 - 0.15);
+  col += (n - 0.5) * uNoise * 0.7;
+  col = mix(col, vec3(n), uNoise * uNoise * 0.5);
+  float streak = step(1.0 - uNoise * 0.012, h21(vec2(floor(suv.y * uRes.y), floor(t * 30.0))));
+  col += streak * (0.4 + n * 0.6);
+
+  // 走査線
+  float sc = 0.5 + 0.5 * sin(suv.y * uLines * 6.28318);
+  col *= 1.0 - uScan * (1.0 - sc) * 0.6;
+
+  // シャドウマスク（RGB縦縞）
+  float px = mod(gl_FragCoord.x, 3.0);
+  vec3 m = vec3(px < 1.0 ? 1.0 : 0.3, (px >= 1.0 && px < 2.0) ? 1.0 : 0.3, px >= 2.0 ? 1.0 : 0.3);
+  col *= mix(vec3(1.0), m * 1.6, uMask);
+
+  // ちらつき
+  col *= 1.0 - uFlicker * 0.3 * vn(t * 20.0);
+
+  // ロール時の黒帯
+  col *= mix(1.0, vbi, vbiMix);
+
+  // 周辺減光
+  vec2 vv = suv * (1.0 - suv.yx);
+  col *= mix(1.0, clamp(pow(vv.x * vv.y * 15.0, 0.25), 0.0, 1.0), uVignette);
+
+  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+}
+</script>
+
+<script>
+const PARAMS = [
+  { group: 'ブラウン管' },
+  { id: 'curve',    label: '画面の湾曲',       def: 35 },
+  { id: 'scan',     label: '走査線の濃さ',     def: 45 },
+  { id: 'lines',    label: '走査線の本数',     def: 300, min: 80, max: 720, scale: 1, unit: '本' },
+  { id: 'mask',     label: 'RGBマスク',        def: 20 },
+  { id: 'vignette', label: '周辺減光',         def: 50 },
+  { id: 'flicker',  label: 'ちらつき',         def: 15 },
+  { group: '信号ノイズ' },
+  { id: 'noise',    label: '砂嵐ノイズ',       def: 12 },
+  { id: 'jitter',   label: '横ブレ',           def: 20 },
+  { id: 'wave',     label: 'ゆらぎ（歪み）',   def: 15 },
+  { id: 'track',    label: 'トラッキング帯',   def: 25 },
+  { id: 'roll',     label: '縦スクロール（同期ずれ）', def: 0 },
+  { group: '色' },
+  { id: 'rgb',      label: 'RGBずれ',          def: 30 },
+  { id: 'bleed',    label: '色にじみ',         def: 45 },
+  { id: 'ghost',    label: 'ゴースト（多重像）', def: 15 },
+  { id: 'sat',      label: '彩度',             def: 90, max: 200 },
+  { group: 'グリッチ' },
+  { id: 'glitch',   label: 'デジタル崩れ',     def: 15 },
+];
+
+const PRESETS = {
+  'オフ':       { curve: 0, scan: 0, lines: 300, mask: 0, vignette: 0, flicker: 0, noise: 0, jitter: 0, wave: 0, track: 0, roll: 0, rgb: 0, bleed: 0, ghost: 0, sat: 100, glitch: 0 },
+  'ブラウン管': { curve: 45, scan: 55, lines: 300, mask: 35, vignette: 55, flicker: 15, noise: 8, jitter: 8, wave: 5, track: 0, roll: 0, rgb: 20, bleed: 30, ghost: 10, sat: 95, glitch: 0 },
+  'VHS':        { curve: 10, scan: 25, lines: 300, mask: 0, vignette: 35, flicker: 10, noise: 15, jitter: 25, wave: 25, track: 55, roll: 0, rgb: 35, bleed: 70, ghost: 25, sat: 75, glitch: 10 },
+  '受信不良':   { curve: 35, scan: 50, lines: 260, mask: 20, vignette: 50, flicker: 40, noise: 60, jitter: 45, wave: 40, track: 20, roll: 20, rgb: 40, bleed: 50, ghost: 55, sat: 50, glitch: 25 },
+  '激しい故障': { curve: 30, scan: 40, lines: 300, mask: 10, vignette: 40, flicker: 50, noise: 30, jitter: 60, wave: 50, track: 40, roll: 10, rgb: 70, bleed: 40, ghost: 20, sat: 110, glitch: 85 },
+};
+
+const $ = id => document.getElementById(id);
+const video = $('video');
+const canvas = $('view');
+const values = {};
+
+// ---- コントロール UI ----
+const controlsEl = $('controls');
+const sliders = {};
+for (const p of PARAMS) {
+  if (p.group) {
+    const g = document.createElement('div');
+    g.className = 'group-title';
+    g.textContent = p.group;
+    controlsEl.appendChild(g);
+    continue;
+  }
+  p.min ??= 0; p.max ??= 100; p.scale ??= 0.01; p.unit ??= '';
+  const wrap = document.createElement('div');
+  wrap.className = 'ctrl';
+  wrap.innerHTML = `<div class="row"><span>${p.label}</span><span></span></div>
+    <input type="range" min="${p.min}" max="${p.max}" step="1">`;
+  const input = wrap.querySelector('input');
+  const out = wrap.querySelector('.row span:last-child');
+  input.value = p.def;
+  const sync = () => { values[p.id] = input.value * p.scale; out.textContent = input.value + p.unit; };
+  input.addEventListener('input', () => { sync(); markPreset(null); });
+  input.addEventListener('dblclick', () => { input.value = p.def; sync(); markPreset(null); });
+  sync();
+  sliders[p.id] = { input, sync };
+  controlsEl.appendChild(wrap);
+}
+
+const presetsEl = $('presets');
+const presetBtns = {};
+function applyPreset(name) {
+  for (const [k, v] of Object.entries(PRESETS[name])) { sliders[k].input.value = v; sliders[k].sync(); }
+  markPreset(name);
+}
+function markPreset(name) {
+  for (const [k, b] of Object.entries(presetBtns)) b.classList.toggle('active', k === name);
+}
+for (const name of Object.keys(PRESETS)) {
+  const b = document.createElement('button');
+  b.textContent = name;
+  b.onclick = () => applyPreset(name);
+  presetBtns[name] = b;
+  presetsEl.appendChild(b);
+}
+const rnd = document.createElement('button');
+rnd.textContent = '🎲 ランダム';
+rnd.onclick = () => {
+  for (const p of PARAMS) {
+    if (p.group) continue;
+    const s = sliders[p.id];
+    if (p.id === 'lines') s.input.value = 150 + Math.floor(Math.random() * 400);
+    else if (p.id === 'sat') s.input.value = 40 + Math.floor(Math.random() * 100);
+    else s.input.value = Math.floor(Math.random() ** 1.6 * 80);
+    s.sync();
+  }
+  markPreset(null);
+};
+presetsEl.appendChild(rnd);
+
+// ---- WebGL ----
+const gl = canvas.getContext('webgl', { preserveDrawingBuffer: true, premultipliedAlpha: false });
+if (!gl) alert('このブラウザはWebGLに対応していません');
+
+function compile(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, compile(gl.VERTEX_SHADER, $('vs').textContent));
+gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, $('fs').textContent));
+gl.linkProgram(prog);
+if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+gl.useProgram(prog);
+
+const buf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+const aPos = gl.getAttribLocation(prog, 'aPos');
+gl.enableVertexAttribArray(aPos);
+gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+const texture = gl.createTexture();
+gl.bindTexture(gl.TEXTURE_2D, texture);
+gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+const U = {};
+for (const name of ['uRes', 'uTime', 'uSeed', 'uBypass', ...PARAMS.filter(p => p.id).map(p => 'u' + p.id[0].toUpperCase() + p.id.slice(1))]) {
+  U[name] = gl.getUniformLocation(prog, name);
+}
+const seed = Math.random() * 100;
+
+// ---- 動画が無いときのテストパターン ----
+const pattern = document.createElement('canvas');
+pattern.width = 960; pattern.height = 540;
+const pctx = pattern.getContext('2d');
+function drawPattern(t) {
+  const W = pattern.width, H = pattern.height;
+  const bars = ['#c0c0c0', '#c0c000', '#00c0c0', '#00c000', '#c000c0', '#c00000', '#0000c0'];
+  bars.forEach((c, i) => { pctx.fillStyle = c; pctx.fillRect(i * W / 7, 0, W / 7 + 1, H * 0.67); });
+  const low = ['#0000c0', '#131313', '#c000c0', '#131313', '#00c0c0', '#131313', '#c0c0c0'];
+  low.forEach((c, i) => { pctx.fillStyle = c; pctx.fillRect(i * W / 7, H * 0.67, W / 7 + 1, H * 0.08); });
+  const g = pctx.createLinearGradient(0, 0, W, 0);
+  g.addColorStop(0, '#000'); g.addColorStop(1, '#fff');
+  pctx.fillStyle = g; pctx.fillRect(0, H * 0.75, W, H * 0.25);
+  const x = W / 2 + Math.sin(t * 1.2) * W * 0.3;
+  pctx.fillStyle = '#fff';
+  pctx.beginPath(); pctx.arc(x, H * 0.33, 46, 0, Math.PI * 2); pctx.fill();
+  pctx.fillStyle = 'rgba(0,0,0,0.7)';
+  pctx.fillRect(W * 0.2, H * 0.42, W * 0.6, 66);
+  pctx.fillStyle = '#fff';
+  pctx.font = 'bold 30px sans-serif';
+  pctx.textAlign = 'center'; pctx.textBaseline = 'middle';
+  pctx.fillText('動画をドロップして読み込み', W / 2, H * 0.42 + 33);
+}
+
+// ---- 描画ループ ----
+let hasVideo = false;
+let bypass = false;
+const MAX_SIDE = 1920;
+
+function fitCanvas(w, h) {
+  const s = Math.min(1, MAX_SIDE / Math.max(w, h));
+  const cw = Math.round(w * s), ch = Math.round(h * s);
+  if (canvas.width !== cw || canvas.height !== ch) {
+    canvas.width = cw; canvas.height = ch;
+    $('stage').style.aspectRatio = `${cw} / ${ch}`;
+  }
+  gl.viewport(0, 0, cw, ch);
+}
+
+function render(now) {
+  const t = now / 1000;
+  let src;
+  if (hasVideo && video.readyState >= 2) {
+    fitCanvas(video.videoWidth, video.videoHeight);
+    src = video;
+  } else if (!hasVideo) {
+    drawPattern(t);
+    fitCanvas(pattern.width, pattern.height);
+    src = pattern;
+  }
+  if (src) {
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+    gl.uniform2f(U.uRes, canvas.width, canvas.height);
+    gl.uniform1f(U.uTime, t);
+    gl.uniform1f(U.uSeed, seed);
+    gl.uniform1f(U.uBypass, bypass ? 1 : 0);
+    for (const p of PARAMS) if (p.id) gl.uniform1f(U['u' + p.id[0].toUpperCase() + p.id.slice(1)], values[p.id]);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+  updateTransport();
+  requestAnimationFrame(render);
+}
+requestAnimationFrame(render);
+
+// ---- 読み込み・再生 ----
+let fileBase = 'video';
+function loadFile(file) {
+  if (!file || !file.type.startsWith('video/')) { alert('動画ファイルを選んでください'); return; }
+  if (recorder) stopRecording();
+  if (video.src) URL.revokeObjectURL(video.src);
+  fileBase = file.name.replace(/\.[^.]+$/, '');
+  video.src = URL.createObjectURL(file);
+  video.loop = $('loop').checked;
+  video.muted = $('mute').checked;
+  hasVideo = true;
+  video.play().catch(() => {});
+  for (const id of ['playBtn', 'seek', 'recBtn']) $(id).disabled = false;
+}
+$('file').addEventListener('change', e => loadFile(e.target.files[0]));
+
+const stage = $('stage');
+document.addEventListener('dragover', e => { e.preventDefault(); stage.classList.add('drag'); });
+document.addEventListener('dragleave', e => { if (!e.relatedTarget) stage.classList.remove('drag'); });
+document.addEventListener('drop', e => {
+  e.preventDefault();
+  stage.classList.remove('drag');
+  loadFile(e.dataTransfer.files[0]);
+});
+
+function togglePlay() {
+  if (!hasVideo || recorder) return;
+  video.paused ? video.play() : video.pause();
+}
+$('playBtn').onclick = togglePlay;
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space' && e.target.tagName !== 'INPUT') { e.preventDefault(); togglePlay(); }
+});
+$('loop').onchange = e => { if (!recorder) video.loop = e.target.checked; };
+$('mute').onchange = e => { video.muted = e.target.checked; };
+
+let seeking = false;
+const seek = $('seek');
+seek.addEventListener('input', () => {
+  seeking = true;
+  if (video.duration) video.currentTime = seek.value / 1000 * video.duration;
+});
+seek.addEventListener('change', () => { seeking = false; });
+
+const fmt = s => {
+  if (!isFinite(s)) s = 0;
+  return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+};
+function updateTransport() {
+  if (!hasVideo) return;
+  $('playBtn').textContent = video.paused ? '▶ 再生' : '❚❚ 停止';
+  $('time').textContent = `${fmt(video.currentTime)} / ${fmt(video.duration)}`;
+  if (!seeking && video.duration) seek.value = video.currentTime / video.duration * 1000;
+  if (recorder && video.duration) $('progBar').style.width = (video.currentTime / video.duration * 100) + '%';
+}
+
+const cmp = $('compareBtn');
+const setBypass = v => { bypass = v; cmp.classList.toggle('active', v); };
+cmp.addEventListener('pointerdown', () => setBypass(true));
+for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) cmp.addEventListener(ev, () => setBypass(false));
+
+// ---- 静止画 ----
+$('snapBtn').onclick = () => {
+  canvas.toBlob(blob => download(blob, `${hasVideo ? fileBase : 'testpattern'}_analog.png`), 'image/png');
+};
+
+function download(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+
+// ---- 書き出し（録画） ----
+let recorder = null, chunks = [], audioCtx = null, audioDest = null;
+const MIME_CANDIDATES = [
+  'video/mp4;codecs=avc1.640028,mp4a.40.2',
+  'video/mp4',
+  'video/webm;codecs=vp9,opus',
+  'video/webm;codecs=vp8,opus',
+  'video/webm',
+];
+const mime = MIME_CANDIDATES.find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
+const ext = mime.startsWith('video/mp4') ? 'mp4' : 'webm';
+if (!window.MediaRecorder) {
+  $('exportInfo').textContent = 'このブラウザは動画の書き出しに対応していません（静止画PNGは使えます）。Chrome / Edge を推奨します。';
+} else {
+  $('exportInfo').textContent += `　保存形式: ${ext.toUpperCase()}`;
+}
+
+function setupAudio() {
+  if (audioCtx) return;
+  audioCtx = new AudioContext();
+  const srcNode = audioCtx.createMediaElementSource(video);
+  audioDest = audioCtx.createMediaStreamDestination();
+  srcNode.connect(audioCtx.destination);
+  srcNode.connect(audioDest);
+}
+
+async function startRecording() {
+  if (!hasVideo || recorder || !window.MediaRecorder) return;
+  setupAudio();
+  await audioCtx.resume();
+  const stream = canvas.captureStream(30);
+  for (const tr of audioDest.stream.getAudioTracks()) stream.addTrack(tr);
+
+  chunks = [];
+  recorder = new MediaRecorder(stream, { mimeType: mime || undefined, videoBitsPerSecond: 10_000_000 });
+  recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  recorder.onstop = () => {
+    download(new Blob(chunks, { type: recorder.mimeType || mime }), `${fileBase}_analog.${ext}`);
+    stream.getVideoTracks().forEach(t => t.stop());
+    recorder = null;
+    $('recBadge').classList.remove('on');
+    $('recBtn').disabled = false;
+    $('stopBtn').disabled = true;
+    $('progBar').style.width = '0';
+    video.loop = $('loop').checked;
+  };
+
+  video.pause();
+  video.loop = false;
+  video.currentTime = 0;
+  await new Promise(r => video.addEventListener('seeked', r, { once: true }));
+  recorder.start(1000);
+  await video.play();
+  $('recBadge').classList.add('on');
+  $('recBtn').disabled = true;
+  $('stopBtn').disabled = false;
+}
+
+function stopRecording() {
+  if (!recorder || recorder.state === 'inactive') return;
+  video.pause();
+  recorder.stop();
+}
+
+$('recBtn').onclick = startRecording;
+$('stopBtn').onclick = stopRecording;
+video.addEventListener('ended', () => { if (recorder) stopRecording(); });
+
+applyPreset('VHS');
+</script>
+</body>
+</html>
