@@ -1,0 +1,1741 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>韻踏みツール - 作詞支援</title>
+<style>
+:root {
+  --bg: #0f0f1a;
+  --bg-surface: #1a1a2e;
+  --card: #16213e;
+  --card-hover: #1a2745;
+  --primary: #e94560;
+  --primary-hover: #d63851;
+  --primary-dim: rgba(233,69,96,0.15);
+  --accent: #533483;
+  --accent-light: #7b5ea7;
+  --text: #e8e8e8;
+  --text-light: #a0a0b0;
+  --text-muted: #5c5c70;
+  --border: #2a2a4a;
+  --border-light: #3a3a5a;
+  --shadow: 0 2px 12px rgba(0,0,0,0.4);
+  --radius: 10px;
+  --radius-sm: 6px;
+  --vowel-a: #e94560;
+  --vowel-i: #0ea5e9;
+  --vowel-u: #22c55e;
+  --vowel-e: #f59e0b;
+  --vowel-o: #a855f7;
+  --transition: 0.2s ease;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  line-height: 1.6;
+}
+header {
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border);
+  padding: 12px 16px;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+.header-inner {
+  max-width: 900px;
+  margin: 0 auto;
+}
+.app-title {
+  font-size: 1.1em;
+  font-weight: 700;
+  color: var(--primary);
+  margin-bottom: 8px;
+  letter-spacing: 0.5px;
+}
+nav { display: flex; gap: 4px; }
+nav button {
+  flex: 1;
+  padding: 8px 4px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.85em;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  transition: var(--transition);
+}
+nav button:hover { background: var(--card); color: var(--text-light); }
+nav button.active { background: var(--primary-dim); color: var(--primary); }
+main {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 16px;
+}
+.section { display: none; }
+.section.active { display: block; }
+h2 {
+  font-size: 1.2em;
+  margin-bottom: 16px;
+  color: var(--text);
+  font-weight: 700;
+}
+h3 {
+  font-size: 1em;
+  margin-bottom: 10px;
+  color: var(--text-light);
+  font-weight: 600;
+}
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-bottom: 12px;
+}
+.form-group { margin-bottom: 12px; }
+.form-group label {
+  display: block;
+  font-size: 0.85em;
+  color: var(--text-light);
+  margin-bottom: 4px;
+  font-weight: 500;
+}
+input[type="text"], input[type="number"], textarea, select {
+  width: 100%;
+  padding: 10px 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: 1em;
+  font-family: inherit;
+  transition: var(--transition);
+}
+input:focus, textarea:focus, select:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-dim);
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 20px;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: 0.9em;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition);
+  font-family: inherit;
+  gap: 6px;
+}
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-primary:hover { background: var(--primary-hover); }
+.btn-secondary { background: var(--border); color: var(--text-light); }
+.btn-secondary:hover { background: var(--border-light); color: var(--text); }
+.btn-accent { background: var(--accent); color: #fff; }
+.btn-accent:hover { background: var(--accent-light); }
+.btn-danger { background: #7f1d1d; color: #fca5a5; }
+.btn-danger:hover { background: #991b1b; }
+.btn-sm { padding: 6px 12px; font-size: 0.8em; }
+.btn-block { width: 100%; }
+.btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* === Vowel Display === */
+.vowel-display {
+  display: flex;
+  gap: 2px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.vowel-char {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  font-size: 0.8em;
+  font-weight: 700;
+  border-radius: 4px;
+  background: rgba(255,255,255,0.05);
+}
+.vowel-char.v-a { color: var(--vowel-a); background: rgba(233,69,96,0.15); }
+.vowel-char.v-i { color: var(--vowel-i); background: rgba(14,165,233,0.15); }
+.vowel-char.v-u { color: var(--vowel-u); background: rgba(34,197,94,0.15); }
+.vowel-char.v-e { color: var(--vowel-e); background: rgba(245,158,11,0.15); }
+.vowel-char.v-o { color: var(--vowel-o); background: rgba(168,85,247,0.15); }
+.vowel-char.v-match {
+  transform: scale(1.1);
+  box-shadow: 0 0 6px currentColor;
+}
+
+/* === Match Length Selector === */
+.match-selector {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.match-btn {
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-muted);
+  border-radius: 20px;
+  font-size: 0.85em;
+  cursor: pointer;
+  transition: var(--transition);
+  font-family: inherit;
+}
+.match-btn:hover { border-color: var(--primary); color: var(--text-light); }
+.match-btn.active { border-color: var(--primary); background: var(--primary-dim); color: var(--primary); font-weight: 600; }
+
+/* === Search Results === */
+.results-info {
+  font-size: 0.85em;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+.result-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+.result-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: var(--transition);
+}
+.result-item:hover { border-color: var(--primary); background: var(--card-hover); }
+.result-word {
+  font-weight: 600;
+  font-size: 1em;
+  min-width: 0;
+}
+.result-reading {
+  font-size: 0.85em;
+  color: var(--text-light);
+  margin-left: 6px;
+}
+.result-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.match-badge {
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 0.75em;
+  font-weight: 700;
+  background: var(--primary-dim);
+  color: var(--primary);
+}
+
+/* === Lyrics Editor === */
+.lyrics-container {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.lyrics-header {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.lyrics-header select { width: auto; min-width: 160px; flex: 1; }
+.lyrics-title-input { max-width: 300px; }
+.lyrics-workspace {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  min-height: 400px;
+}
+.lyrics-edit-pane {
+  position: relative;
+}
+.lyrics-edit-pane textarea {
+  width: 100%;
+  height: 100%;
+  min-height: 400px;
+  border: none;
+  border-radius: 0;
+  resize: none;
+  padding: 14px;
+  font-size: 0.95em;
+  line-height: 1.8;
+  background: var(--bg-surface);
+}
+.lyrics-edit-pane textarea:focus { box-shadow: none; }
+.lyrics-vowel-pane {
+  background: var(--card);
+  border-left: 1px solid var(--border);
+  padding: 14px;
+  overflow-y: auto;
+  font-size: 0.9em;
+  line-height: 1.8;
+}
+.lyrics-vowel-line {
+  display: flex;
+  gap: 2px;
+  min-height: 1.8em;
+  align-items: center;
+  padding: 0 4px;
+  border-left: 3px solid transparent;
+  margin-bottom: 0;
+}
+.lyrics-vowel-line.rhyme-group-1 { border-left-color: var(--vowel-a); }
+.lyrics-vowel-line.rhyme-group-2 { border-left-color: var(--vowel-i); }
+.lyrics-vowel-line.rhyme-group-3 { border-left-color: var(--vowel-u); }
+.lyrics-vowel-line.rhyme-group-4 { border-left-color: var(--vowel-e); }
+.lyrics-vowel-line.rhyme-group-5 { border-left-color: var(--vowel-o); }
+.lyrics-vowel-char {
+  font-size: 0.75em;
+  font-weight: 700;
+}
+.lyrics-vowel-char.v-a { color: var(--vowel-a); }
+.lyrics-vowel-char.v-i { color: var(--vowel-i); }
+.lyrics-vowel-char.v-u { color: var(--vowel-u); }
+.lyrics-vowel-char.v-e { color: var(--vowel-e); }
+.lyrics-vowel-char.v-o { color: var(--vowel-o); }
+
+/* === Section Labels === */
+.section-labels {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.label-btn {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  border-radius: 14px;
+  font-size: 0.78em;
+  cursor: pointer;
+  transition: var(--transition);
+  font-family: inherit;
+  white-space: nowrap;
+}
+.label-btn:hover { border-color: var(--accent-light); color: var(--text-light); }
+.label-btn.custom-label { border-style: dashed; }
+.lyrics-section-header {
+  font-size: 0.8em;
+  font-weight: 700;
+  color: var(--accent-light);
+  padding: 2px 6px;
+  background: rgba(123,94,167,0.15);
+  border-radius: 4px;
+  min-height: 1.8em;
+  display: flex;
+  align-items: center;
+}
+
+/* === Share Bar === */
+.share-bar {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+/* === Dictionary === */
+.dict-tabs { display: flex; gap: 4px; margin-bottom: 12px; }
+.dict-tab {
+  padding: 8px 16px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-muted);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 0.85em;
+  font-weight: 600;
+  transition: var(--transition);
+  font-family: inherit;
+}
+.dict-tab:hover { border-color: var(--primary); }
+.dict-tab.active { border-color: var(--primary); background: var(--primary-dim); color: var(--primary); }
+.dict-list {
+  max-height: 50vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dict-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 0.9em;
+}
+.dict-item-info { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.dict-item-word { font-weight: 600; }
+.dict-item-reading { color: var(--text-light); font-size: 0.9em; }
+.dict-item-vowels { display: flex; gap: 1px; }
+.dict-item-tag {
+  font-size: 0.7em;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #ddd;
+}
+
+/* === Data Management === */
+.stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+.stat-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 14px;
+  text-align: center;
+}
+.stat-value { font-size: 1.8em; font-weight: 700; color: var(--primary); }
+.stat-label { font-size: 0.8em; color: var(--text-muted); }
+
+/* === Toast === */
+.toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%) translateY(100px);
+  background: var(--card);
+  color: var(--text);
+  padding: 12px 24px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-light);
+  box-shadow: var(--shadow);
+  font-size: 0.9em;
+  z-index: 1000;
+  opacity: 0;
+  transition: all 0.3s ease;
+  pointer-events: none;
+}
+.toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+/* === Modal === */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.7);
+  z-index: 200;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.modal-overlay.show { display: flex; }
+.modal {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+  width: 100%;
+  max-width: 480px;
+  max-height: 80vh;
+  overflow-y: auto;
+}
+.modal h3 { margin-bottom: 16px; color: var(--text); }
+
+/* === Empty State === */
+.empty-state {
+  text-align: center;
+  color: var(--text-muted);
+  padding: 40px 16px;
+  font-size: 0.9em;
+}
+
+/* === Scrollbar === */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--border-light); }
+
+/* === Responsive === */
+@media (max-width: 600px) {
+  nav { flex-wrap: wrap; }
+  nav button { padding: 10px 4px; font-size: 0.8em; min-height: 44px; }
+  input, textarea, select { font-size: 16px; }
+  .btn { min-height: 44px; }
+  .lyrics-workspace {
+    grid-template-columns: 1fr;
+  }
+  .lyrics-vowel-pane {
+    border-left: none;
+    border-top: 1px solid var(--border);
+    max-height: 200px;
+  }
+  .lyrics-edit-pane textarea { min-height: 250px; }
+  .lyrics-header { flex-direction: column; }
+  .lyrics-title-input { max-width: 100%; }
+  .stat-grid { grid-template-columns: 1fr; }
+  .result-item { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .result-right { align-self: flex-end; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="app-title">韻踏みツール</div>
+    <nav>
+      <button class="active" onclick="showSection('rhyme')">韻検索</button>
+      <button onclick="showSection('editor')">エディタ</button>
+      <button onclick="showSection('dict')">辞書</button>
+      <button onclick="showSection('manage')">管理</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <!-- ===== 韻検索 ===== -->
+  <div id="sec-rhyme" class="section active">
+    <h2>韻検索</h2>
+    <div class="card">
+      <div class="form-group">
+        <label>テキストを入力（漢字・ひらがな・カタカナ対応）</label>
+        <input type="text" id="rhyme-input" placeholder="例: 感覚、かんかく、カンカク" oninput="onRhymeInput()" onkeydown="if(event.key==='Enter')doSearch()">
+      </div>
+      <div id="rhyme-vowel-preview" class="vowel-display" style="min-height:28px;margin-bottom:12px;"></div>
+      <div>
+        <label style="font-size:0.85em;color:var(--text-light);margin-bottom:6px;display:block;">末尾一致数</label>
+        <div class="match-selector" id="match-selector"></div>
+      </div>
+      <button class="btn btn-primary btn-block" onclick="doSearch()" style="margin-top:12px;">韻を検索</button>
+    </div>
+    <div id="rhyme-results-info" class="results-info" style="display:none;"></div>
+    <div id="rhyme-results" class="result-list"></div>
+  </div>
+
+  <!-- ===== 歌詞エディタ ===== -->
+  <div id="sec-editor" class="section">
+    <h2>歌詞エディタ</h2>
+    <div class="lyrics-container">
+      <div class="lyrics-header">
+        <select id="lyrics-selector" onchange="onLyricsSelect()">
+          <option value="">-- 選択 --</option>
+        </select>
+        <input type="text" id="lyrics-title" class="lyrics-title-input" placeholder="タイトル">
+        <button class="btn btn-primary btn-sm" onclick="saveLyrics()">保存</button>
+        <button class="btn btn-secondary btn-sm" onclick="newLyrics()">新規</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteLyrics()">削除</button>
+      </div>
+      <div class="share-bar" style="margin-bottom:8px;">
+        <button class="btn btn-accent btn-sm" onclick="shareLyrics()">共有</button>
+        <button class="btn btn-secondary btn-sm" onclick="importLyricsFromClipboard()">クリップボードから読込</button>
+      </div>
+      <div class="section-labels">
+        <span style="font-size:0.78em;color:var(--text-muted);margin-right:2px;">ラベル:</span>
+        <button class="label-btn" onclick="insertLabel('Aメロ')">Aメロ</button>
+        <button class="label-btn" onclick="insertLabel('Bメロ')">Bメロ</button>
+        <button class="label-btn" onclick="insertLabel('サビ')">サビ</button>
+        <button class="label-btn" onclick="insertLabel('Cメロ')">Cメロ</button>
+        <button class="label-btn" onclick="insertLabel('間奏')">間奏</button>
+        <button class="label-btn" onclick="insertLabel('1番')">1番</button>
+        <button class="label-btn" onclick="insertLabel('2番')">2番</button>
+        <button class="label-btn" onclick="insertLabel('アウトロ')">アウトロ</button>
+        <button class="label-btn custom-label" onclick="insertCustomLabel()">+カスタム</button>
+      </div>
+      <div class="lyrics-workspace">
+        <div class="lyrics-edit-pane">
+          <textarea id="lyrics-text" placeholder="ここに歌詞を入力...&#10;&#10;漢字・ひらがな・カタカナに対応&#10;母音パターンが右に表示されます" oninput="onLyricsInput()"></textarea>
+        </div>
+        <div class="lyrics-vowel-pane" id="lyrics-vowel-pane">
+          <div class="empty-state" style="padding:20px;">入力すると母音パターンが表示されます</div>
+        </div>
+      </div>
+      <div style="font-size:0.8em;color:var(--text-muted);margin-top:4px;">
+        ※ 常用漢字・ひらがな・カタカナに対応。辞書にない漢字は音読みで推定されます。行末の母音が一致する行は色でグループ化されます。
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 辞書管理 ===== -->
+  <div id="sec-dict" class="section">
+    <h2>辞書管理</h2>
+    <div class="dict-tabs">
+      <button class="dict-tab active" onclick="showDictTab('builtin')">組み込み辞書</button>
+      <button class="dict-tab" onclick="showDictTab('user')">ユーザー辞書</button>
+    </div>
+    <div class="card" id="dict-add-form" style="display:none;">
+      <h3>単語追加</h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;">
+        <div class="form-group" style="flex:1;min-width:120px;margin-bottom:0;">
+          <label>単語</label>
+          <input type="text" id="dict-new-word" placeholder="例: 反発">
+        </div>
+        <div class="form-group" style="flex:1;min-width:120px;margin-bottom:0;">
+          <label>読み（ひらがな）</label>
+          <input type="text" id="dict-new-reading" placeholder="例: はんぱつ">
+        </div>
+        <div class="form-group" style="flex:1;min-width:100px;margin-bottom:0;">
+          <label>タグ（任意）</label>
+          <input type="text" id="dict-new-tag" placeholder="例: 名詞">
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="addUserWord()" style="height:40px;">追加</button>
+      </div>
+    </div>
+    <div class="form-group" style="margin-top:8px;">
+      <input type="text" id="dict-filter" placeholder="フィルタ: 単語または読みで検索" oninput="renderDictList()">
+    </div>
+    <div id="dict-count" class="results-info"></div>
+    <div id="dict-list" class="dict-list"></div>
+  </div>
+
+  <!-- ===== データ管理 ===== -->
+  <div id="sec-manage" class="section">
+    <h2>データ管理</h2>
+    <div class="stat-grid" id="stats-grid"></div>
+    <div class="card">
+      <h3>エクスポート / インポート</h3>
+      <div class="btn-group" style="margin-bottom:12px;">
+        <button class="btn btn-secondary" onclick="exportJSON()">JSONエクスポート</button>
+        <label class="btn btn-secondary" style="cursor:pointer;">
+          JSONインポート
+          <input type="file" accept=".json" onchange="importJSON(event)" style="display:none;">
+        </label>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-secondary" onclick="copyToClipboard()">クリップボードにコピー</button>
+        <button class="btn btn-secondary" onclick="pasteFromClipboard()">クリップボードから読込</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3>データ削除</h3>
+      <div class="btn-group">
+        <button class="btn btn-danger btn-sm" onclick="clearUserDict()">ユーザー辞書を削除</button>
+        <button class="btn btn-danger btn-sm" onclick="clearLyrics()">歌詞を全削除</button>
+        <button class="btn btn-danger btn-sm" onclick="clearAll()">すべて削除</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+<div class="modal-overlay" id="modal-overlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal" id="modal-content"></div>
+</div>
+
+<script>
+/* ================================================================
+   組み込み辞書データ
+   ================================================================ */
+const BUILTIN_RAW = [
+  // --- 感情・気持ち ---
+  ["愛","あい"],["恋","こい"],["涙","なみだ"],["希望","きぼう"],["絶望","ぜつぼう"],
+  ["孤独","こどく"],["情熱","じょうねつ"],["幸福","こうふく"],["悲しみ","かなしみ"],
+  ["喜び","よろこび"],["怒り","いかり"],["不安","ふあん"],["勇気","ゆうき"],
+  ["覚悟","かくご"],["誇り","ほこり"],["後悔","こうかい"],["感謝","かんしゃ"],
+  ["憧れ","あこがれ"],["嫉妬","しっと"],["焦り","あせり"],["安堵","あんど"],
+  ["恐怖","きょうふ"],["怒号","どごう"],["快感","かいかん"],["高揚","こうよう"],
+  ["興奮","こうふん"],["感動","かんどう"],["衝撃","しょうげき"],["慈悲","じひ"],
+  ["憎悪","ぞうお"],["欲望","よくぼう"],["嫌悪","けんお"],["執着","しゅうちゃく"],
+  ["感覚","かんかく"],["本能","ほんのう"],["意志","いし"],["決意","けつい"],
+  ["葛藤","かっとう"],["郷愁","きょうしゅう"],["愛情","あいじょう"],["友情","ゆうじょう"],
+  ["純情","じゅんじょう"],["無情","むじょう"],["同情","どうじょう"],["激情","げきじょう"],
+  ["熱情","ねつじょう"],["薄情","はくじょう"],["非情","ひじょう"],
+  // --- 自然・風景 ---
+  ["空","そら"],["海","うみ"],["月","つき"],["星","ほし"],["花","はな"],
+  ["風","かぜ"],["雨","あめ"],["雪","ゆき"],["虹","にじ"],["太陽","たいよう"],
+  ["夜空","よぞら"],["夕焼け","ゆうやけ"],["朝日","あさひ"],["夕日","ゆうひ"],
+  ["雲","くも"],["霧","きり"],["嵐","あらし"],["雷","かみなり"],
+  ["波","なみ"],["川","かわ"],["山","やま"],["森","もり"],["大地","だいち"],
+  ["砂漠","さばく"],["氷","こおり"],["炎","ほのお"],["光","ひかり"],
+  ["影","かげ"],["闇","やみ"],["霜","しも"],["露","つゆ"],["桜","さくら"],
+  ["紅葉","もみじ"],["蕾","つぼみ"],["種","たね"],["根","ね"],["枝","えだ"],
+  ["葉","は"],["草","くさ"],["石","いし"],["土","つち"],["地平線","ちへいせん"],
+  ["水平線","すいへいせん"],["銀河","ぎんが"],["流星","りゅうせい"],["満月","まんげつ"],
+  ["新月","しんげつ"],["三日月","みかづき"],["北極星","ほっきょくせい"],
+  // --- 時間・季節 ---
+  ["今日","きょう"],["明日","あした"],["昨日","きのう"],["過去","かこ"],["未来","みらい"],
+  ["現在","げんざい"],["瞬間","しゅんかん"],["永遠","えいえん"],["時間","じかん"],
+  ["季節","きせつ"],["春","はる"],["夏","なつ"],["秋","あき"],["冬","ふゆ"],
+  ["夜明け","よあけ"],["黄昏","たそがれ"],["真夜中","まよなか"],["日々","ひび"],
+  ["今","いま"],["刹那","せつな"],["一瞬","いっしゅん"],["歳月","さいげつ"],
+  ["時代","じだい"],["世紀","せいき"],["運命","うんめい"],["宿命","しゅくめい"],
+  // --- 場所・世界 ---
+  ["世界","せかい"],["地球","ちきゅう"],["宇宙","うちゅう"],["天国","てんごく"],
+  ["地獄","じごく"],["楽園","らくえん"],["故郷","こきょう"],["都会","とかい"],
+  ["街","まち"],["道","みち"],["路地","ろじ"],["空港","くうこう"],
+  ["駅","えき"],["港","みなと"],["教会","きょうかい"],["神殿","しんでん"],
+  ["城","しろ"],["塔","とう"],["橋","はし"],["丘","おか"],["谷","たに"],
+  ["崖","がけ"],["岸","きし"],["浜","はま"],["島","しま"],
+  // --- 人・関係 ---
+  ["人","ひと"],["自分","じぶん"],["他人","たにん"],["友達","ともだち"],
+  ["家族","かぞく"],["仲間","なかま"],["恋人","こいびと"],["親友","しんゆう"],
+  ["兄弟","きょうだい"],["両親","りょうしん"],["子供","こども"],["大人","おとな"],
+  ["少年","しょうねん"],["少女","しょうじょ"],["英雄","えいゆう"],["王","おう"],
+  ["女王","じょおう"],["戦士","せんし"],["天使","てんし"],["悪魔","あくま"],
+  ["神","かみ"],["旅人","たびびと"],["詩人","しじん"],["歌手","かしゅ"],
+  // --- 身体・存在 ---
+  ["心","こころ"],["体","からだ"],["手","て"],["目","め"],["瞳","ひとみ"],
+  ["声","こえ"],["唇","くちびる"],["指","ゆび"],["腕","うで"],["胸","むね"],
+  ["背中","せなか"],["顔","かお"],["涙","なみだ"],["汗","あせ"],
+  ["血","ち"],["骨","ほね"],["肌","はだ"],["息","いき"],["命","いのち"],
+  ["魂","たましい"],["精神","せいしん"],["意識","いしき"],
+  // --- 音楽・表現 ---
+  ["歌","うた"],["音","おと"],["声","こえ"],["言葉","ことば"],["詩","し"],
+  ["曲","きょく"],["旋律","せんりつ"],["リズム","りずむ"],["ビート","びいと"],
+  ["メロディ","めろでぃ"],["ハーモニー","はあもにい"],["サウンド","さうんど"],
+  ["ラップ","らっぷ"],["韻","いん"],["拍","はく"],["響き","ひびき"],
+  ["叫び","さけび"],["囁き","ささやき"],["沈黙","ちんもく"],["雑音","ざつおん"],
+  ["騒音","そうおん"],["静寂","せいじゃく"],
+  // --- 抽象概念 ---
+  ["自由","じゆう"],["正義","せいぎ"],["真実","しんじつ"],["嘘","うそ"],
+  ["秘密","ひみつ"],["奇跡","きせき"],["約束","やくそく"],["記憶","きおく"],
+  ["夢","ゆめ"],["現実","げんじつ"],["幻","まぼろし"],["理想","りそう"],
+  ["信念","しんねん"],["信頼","しんらい"],["裏切り","うらぎり"],["犠牲","ぎせい"],
+  ["代償","だいしょう"],["報酬","ほうしゅう"],["勝利","しょうり"],["敗北","はいぼく"],
+  ["平和","へいわ"],["戦争","せんそう"],["革命","かくめい"],["反逆","はんぎゃく"],
+  ["混沌","こんとん"],["秩序","ちつじょ"],["法則","ほうそく"],["矛盾","むじゅん"],
+  ["因果","いんが"],["意味","いみ"],["価値","かち"],["目的","もくてき"],
+  ["答え","こたえ"],["問い","とい"],["選択","せんたく"],["可能性","かのうせい"],
+  ["限界","げんかい"],["境界","きょうかい"],["終焉","しゅうえん"],["始まり","はじまり"],
+  ["終わり","おわり"],["誕生","たんじょう"],["消滅","しょうめつ"],["存在","そんざい"],
+  ["虚無","きょむ"],["無限","むげん"],["有限","ゆうげん"],["真理","しんり"],
+  // --- 動作・行為 ---
+  ["歩く","あるく"],["走る","はしる"],["飛ぶ","とぶ"],["泳ぐ","およぐ"],
+  ["叫ぶ","さけぶ"],["歌う","うたう"],["踊る","おどる"],["笑う","わらう"],
+  ["泣く","なく"],["怒る","おこる"],["祈る","いのる"],["信じる","しんじる"],
+  ["守る","まもる"],["壊す","こわす"],["始める","はじめる"],["終わる","おわる"],
+  ["生きる","いきる"],["死ぬ","しぬ"],["眠る","ねむる"],["覚める","さめる"],
+  ["忘れる","わすれる"],["思い出す","おもいだす"],["探す","さがす"],["見つける","みつける"],
+  ["戦う","たたかう"],["逃げる","にげる"],["追う","おう"],["待つ","まつ"],
+  ["許す","ゆるす"],["裁く","さばく"],["奪う","うばう"],["与える","あたえる"],
+  ["掴む","つかむ"],["放す","はなす"],["抱く","だく"],["触れる","ふれる"],
+  ["見る","みる"],["聞く","きく"],["感じる","かんじる"],["考える","かんがえる"],
+  ["迷う","まよう"],["決める","きめる"],["選ぶ","えらぶ"],["進む","すすむ"],
+  ["戻る","もどる"],["立つ","たつ"],["座る","すわる"],["倒れる","たおれる"],
+  ["起きる","おきる"],["落ちる","おちる"],["上がる","あがる"],["下がる","さがる"],
+  ["繋ぐ","つなぐ"],["切る","きる"],["結ぶ","むすぶ"],["開く","ひらく"],
+  ["閉じる","とじる"],["燃える","もえる"],["凍る","こおる"],["溶ける","とける"],
+  ["光る","ひかる"],["輝く","かがやく"],["消える","きえる"],["現れる","あらわれる"],
+  ["隠れる","かくれる"],["震える","ふるえる"],["叩く","たたく"],["蹴る","ける"],
+  ["刻む","きざむ"],["紡ぐ","つむぐ"],["描く","えがく"],["奏でる","かなでる"],
+  // --- 形容・状態 ---
+  ["美しい","うつくしい"],["強い","つよい"],["弱い","よわい"],["高い","たかい"],
+  ["低い","ひくい"],["長い","ながい"],["短い","みじかい"],["熱い","あつい"],
+  ["冷たい","つめたい"],["暗い","くらい"],["明るい","あかるい"],["深い","ふかい"],
+  ["広い","ひろい"],["狭い","せまい"],["新しい","あたらしい"],["古い","ふるい"],
+  ["若い","わかい"],["激しい","はげしい"],["優しい","やさしい"],["悲しい","かなしい"],
+  ["嬉しい","うれしい"],["楽しい","たのしい"],["苦しい","くるしい"],["寂しい","さびしい"],
+  ["切ない","せつない"],["眩しい","まぶしい"],["儚い","はかない"],["尊い","とうとい"],
+  ["醜い","みにくい"],["正しい","ただしい"],["危ない","あぶない"],["恐ろしい","おそろしい"],
+  ["素晴らしい","すばらしい"],["逞しい","たくましい"],["虚しい","むなしい"],
+  ["清い","きよい"],["汚い","きたない"],["甘い","あまい"],["苦い","にがい"],
+  ["辛い","つらい"],["痛い","いたい"],["重い","おもい"],["軽い","かるい"],
+  ["速い","はやい"],["遅い","おそい"],["鋭い","するどい"],["鈍い","にぶい"],
+  // --- 色 ---
+  ["赤","あか"],["青","あお"],["白","しろ"],["黒","くろ"],["金","きん"],
+  ["銀","ぎん"],["紅","くれない"],["碧","みどり"],["紫","むらさき"],["茜","あかね"],
+  // --- 物・道具 ---
+  ["剣","つるぎ"],["盾","たて"],["鍵","かぎ"],["鏡","かがみ"],["時計","とけい"],
+  ["手紙","てがみ"],["写真","しゃしん"],["本","ほん"],["扉","とびら"],
+  ["窓","まど"],["壁","かべ"],["鎖","くさり"],["翼","つばさ"],["羽根","はね"],
+  ["冠","かんむり"],["指輪","ゆびわ"],["旗","はた"],["灯","あかり"],["蝋燭","ろうそく"],
+  // --- 現代・スラング ---
+  ["リアル","りある"],["フェイク","ふぇいく"],["チャンス","ちゃんす"],
+  ["ピンチ","ぴんち"],["マジ","まじ"],["ヤバい","やばい"],["ガチ","がち"],
+  ["ワンチャン","わんちゃん"],["エモい","えもい"],["バイブス","ばいぶす"],
+  ["フロウ","ふろう"],["スキル","すきる"],["パンチライン","ぱんちらいん"],
+  ["マイク","まいく"],["ステージ","すてえじ"],["ライブ","らいぶ"],
+  ["トラック","とらっく"],["サンプル","さんぷる"],["グルーヴ","ぐるうゔ"],
+  ["ヴァース","ゔぁあす"],["フック","ふっく"],["ドロップ","どろっぷ"],
+  // --- 数・量 ---
+  ["一つ","ひとつ"],["二つ","ふたつ"],["千","せん"],["万","まん"],
+  ["億","おく"],["無数","むすう"],["全て","すべて"],["何も","なにも"],
+  ["一人","ひとり"],["二人","ふたり"],["皆","みんな"],
+  // --- 方向・位置 ---
+  ["上","うえ"],["下","した"],["前","まえ"],["後ろ","うしろ"],
+  ["右","みぎ"],["左","ひだり"],["中","なか"],["外","そと"],
+  ["先","さき"],["奥","おく"],["端","はし"],["頂","いただき"],["底","そこ"],
+  // --- 社会・生活 ---
+  ["仕事","しごと"],["学校","がっこう"],["社会","しゃかい"],["文化","ぶんか"],
+  ["歴史","れきし"],["未来","みらい"],["教育","きょういく"],["経済","けいざい"],
+  ["政治","せいじ"],["法律","ほうりつ"],["科学","かがく"],["哲学","てつがく"],
+  ["宗教","しゅうきょう"],["芸術","げいじゅつ"],["技術","ぎじゅつ"],
+  // --- 追加語彙 ---
+  ["反発","はんぱつ"],["漫画","まんが"],["感謝","かんしゃ"],["天才","てんさい"],
+  ["努力","どりょく"],["根性","こんじょう"],["覇気","はき"],["野望","やぼう"],
+  ["理屈","りくつ"],["道理","どうり"],["正論","せいろん"],["偏見","へんけん"],
+  ["偽善","ぎぜん"],["本音","ほんね"],["建前","たてまえ"],["矜持","きょうじ"],
+  ["品格","ひんかく"],["気品","きひん"],["威厳","いげん"],["風格","ふうかく"],
+  ["魅力","みりょく"],["才能","さいのう"],["天性","てんせい"],["素質","そしつ"],
+  ["実力","じつりょく"],["底力","そこぢから"],["潜在","せんざい"],
+  ["日常","にちじょう"],["非日常","ひにちじょう"],["日課","にっか"],
+  ["習慣","しゅうかん"],["伝統","でんとう"],["革新","かくしん"],
+  ["破壊","はかい"],["創造","そうぞう"],["構築","こうちく"],["解体","かいたい"],
+  ["融合","ゆうごう"],["分裂","ぶんれつ"],["統一","とういつ"],
+  ["調和","ちょうわ"],["均衡","きんこう"],["対立","たいりつ"],
+  ["共存","きょうぞん"],["競争","きょうそう"],["協力","きょうりょく"],
+  ["支配","しはい"],["服従","ふくじゅう"],["抵抗","ていこう"],["反抗","はんこう"],
+  ["衝突","しょうとつ"],["妥協","だきょう"],["和解","わかい"],["決別","けつべつ"],
+  ["邂逅","かいこう"],["別離","べつり"],["再会","さいかい"],
+  ["旅","たび"],["冒険","ぼうけん"],["挑戦","ちょうせん"],["試練","しれん"],
+  ["困難","こんなん"],["逆境","ぎゃっきょう"],["苦難","くなん"],["災難","さいなん"],
+  ["幸運","こううん"],["不幸","ふこう"],["運","うん"],["縁","えん"],
+  ["因縁","いんねん"],["宿縁","しゅくえん"],["絆","きずな"],["繋がり","つながり"],
+  ["距離","きょり"],["隔たり","へだたり"],["溝","みぞ"],["傷","きず"],
+  ["痛み","いたみ"],["癒し","いやし"],["回復","かいふく"],["再生","さいせい"],
+  ["復活","ふっかつ"],["蘇生","そせい"],["生命","せいめい"],["活力","かつりょく"],
+  ["生命力","せいめいりょく"],["脈動","みゃくどう"],["鼓動","こどう"],
+  ["呼吸","こきゅう"],["気配","けはい"],["雰囲気","ふんいき"],["空気","くうき"],
+  ["温度","おんど"],["湿度","しつど"],["圧力","あつりょく"],["重力","じゅうりょく"],
+  ["引力","いんりょく"],["磁力","じりょく"],["電流","でんりゅう"],
+  ["閃光","せんこう"],["稲妻","いなずま"],["火花","ひばな"],["残像","ざんぞう"],
+  ["幻影","げんえい"],["蜃気楼","しんきろう"],["幻想","げんそう"],["空想","くうそう"],
+  ["妄想","もうそう"],["想像","そうぞう"],["構想","こうそう"],["発想","はっそう"],
+  ["着想","ちゃくそう"],["理念","りねん"],["志","こころざし"],["野心","やしん"],
+  ["大志","たいし"],["壮志","そうし"],["気概","きがい"],["胆力","たんりょく"],
+  ["度胸","どきょう"],["胆","きも"],["腹","はら"],["肝心","かんじん"],
+  ["核心","かくしん"],["本質","ほんしつ"],["真髄","しんずい"],["極意","ごくい"],
+  ["奥義","おうぎ"],["秘伝","ひでん"],["伝説","でんせつ"],["神話","しんわ"],
+  ["物語","ものがたり"],["寓話","ぐうわ"],["童話","どうわ"],["昔話","むかしばなし"],
+];
+
+/* ================================================================
+   母音抽出アルゴリズム
+   ================================================================ */
+const KANA_VOWEL = {};
+(function buildMap() {
+  const rows = [
+    ['あいうえお','aiueo'],
+    ['かきくけこ','aiueo'],['さしすせそ','aiueo'],['たちつてと','aiueo'],
+    ['なにぬねの','aiueo'],['はひふへほ','aiueo'],['まみむめも','aiueo'],
+    ['やゆよ','auo'],['らりるれろ','aiueo'],['わゐゑを','aieo'],
+    ['がぎぐげご','aiueo'],['ざじずぜぞ','aiueo'],['だぢづでど','aiueo'],
+    ['ばびぶべぼ','aiueo'],['ぱぴぷぺぽ','aiueo'],
+    ['ぁぃぅぇぉ','aiueo'],
+    ['ゃゅょ','auo'],
+  ];
+  for (const [kana, vowels] of rows) {
+    for (let i = 0; i < kana.length; i++) {
+      KANA_VOWEL[kana[i]] = vowels[i];
+    }
+  }
+})();
+
+function katakanaToHiragana(str) {
+  return str.replace(/[\u30A1-\u30F6\u30F4]/g, ch =>
+    String.fromCharCode(ch.charCodeAt(0) - 0x60)
+  );
+}
+
+function extractVowels(reading) {
+  const h = katakanaToHiragana(reading);
+  const vowels = [];
+  for (let i = 0; i < h.length; i++) {
+    const ch = h[i];
+    if (ch === 'ー') {
+      if (vowels.length > 0) vowels.push(vowels[vowels.length - 1]);
+      continue;
+    }
+    if (ch === 'ん' || ch === 'っ') continue;
+    // Combo kana: check if next char is small ya/yu/yo
+    if (i + 1 < h.length) {
+      const next = h[i + 1];
+      if (next === 'ゃ' || next === 'ゅ' || next === 'ょ') {
+        vowels.push(KANA_VOWEL[next]);
+        i++;
+        continue;
+      }
+    }
+    const v = KANA_VOWEL[ch];
+    if (v) vowels.push(v);
+  }
+  return vowels.join('');
+}
+
+/* ================================================================
+   常用漢字 読みテーブル（主に音読み）
+   ================================================================ */
+const KANJI_YOMI_RAW =
+"亜あ|哀あい|愛あい|悪あく|握あく|圧あつ|扱あつかい|安あん|暗あん|案あん|" +
+"以い|位い|囲い|委い|威い|尉い|意い|慰い|易い|為い|異い|移い|維い|緯い|胃い|衣い|違い|遺い|医い|井い|域いき|育いく|一いち|壱いち|逸いつ|稲いね|芋いも|印いん|員いん|因いん|引いん|飲いん|院いん|" +
+"右う|宇う|羽う|雨う|運うん|雲うん|" +
+"影えい|映えい|栄えい|永えい|泳えい|英えい|衛えい|詠えい|鋭えい|液えき|疫えき|駅えき|悦えつ|越えつ|謁えつ|閲えつ|円えん|園えん|宴えん|延えん|援えん|沿えん|演えん|炎えん|煙えん|猿えん|縁えん|遠えん|鉛えん|塩えん|" +
+"奥おく|屋おく|億おく|憶おく|乙おつ|恩おん|温おん|穏おん|音おん|" +
+"化か|仮か|何か|価か|加か|可か|夏か|嫁か|家か|寡か|暇か|果か|架か|歌か|河か|火か|花か|荷か|華か|菓か|課か|貨か|過か|科か|禍か|" +
+"我が|画が|芽が|賀が|雅が|餓が|介かい|会かい|解かい|回かい|壊かい|快かい|怪かい|悔かい|懐かい|戒かい|拐かい|改かい|械かい|海かい|灰かい|界かい|皆かい|絵かい|開かい|階かい|塊かい|" +
+"外がい|害がい|概がい|涯がい|街がい|該がい|骸がい|" +
+"各かく|角かく|拡かく|格かく|核かく|殻かく|獲かく|確かく|覚かく|較かく|郭かく|閣かく|隔かく|革かく|学がく|岳がく|楽がく|額がく|" +
+"割かつ|活かつ|渇かつ|滑かつ|括かつ|轄かつ|且かつ|" +
+"株かぶ|釜かま|鎌かま|刈かり|干かん|刊かん|勘かん|勧かん|巻かん|喚かん|堪かん|完かん|官かん|寒かん|干かん|幹かん|患かん|感かん|慣かん|憾かん|換かん|敢かん|棺かん|款かん|歓かん|汗かん|環かん|甘かん|監かん|看かん|管かん|簡かん|緩かん|缶かん|肝かん|艦かん|観かん|貫かん|還かん|鑑かん|間かん|閑かん|関かん|陥かん|館かん|丸がん|含がん|岩がん|玩がん|眼がん|頑がん|顔がん|願がん|" +
+"危き|器き|基き|奇き|寄き|岐き|希き|幾き|忌き|揮き|机き|旗き|既き|期き|棋き|棄き|機き|帰き|気き|汽き|祈き|季き|紀き|規き|記き|貴き|起き|軌き|輝き|飢き|騎き|鬼き|" +
+"偽ぎ|儀ぎ|宜ぎ|技ぎ|擬ぎ|欺ぎ|犠ぎ|疑ぎ|義ぎ|議ぎ|" +
+"吉きち|喫きつ|詰きつ|却きゃく|客きゃく|脚きゃく|逆ぎゃく|虐ぎゃく|" +
+"九きゅう|久きゅう|休きゅう|吸きゅう|宮きゅう|弓きゅう|急きゅう|救きゅう|朽きゅう|求きゅう|泣きゅう|球きゅう|究きゅう|窮きゅう|糾きゅう|給きゅう|旧きゅう|牛ぎゅう|" +
+"去きょ|居きょ|巨きょ|拒きょ|拠きょ|挙きょ|虚きょ|距きょ|御ぎょ|魚ぎょ|" +
+"共きょう|凶きょう|叫きょう|境きょう|峡きょう|強きょう|恐きょう|恭きょう|挟きょう|教きょう|橋きょう|況きょう|狂きょう|狭きょう|矯きょう|競きょう|脅きょう|興きょう|響きょう|驚きょう|供きょう|協きょう|鏡きょう|胸きょう|郷きょう|" +
+"仰ぎょう|凝ぎょう|暁ぎょう|業ぎょう|" +
+"極きょく|曲きょく|玉ぎょく|" +
+"勤きん|均きん|巾きん|斤きん|近きん|金きん|禁きん|筋きん|菌きん|緊きん|謹きん|銀ぎん|" +
+"区く|句く|苦く|駆く|具ぐ|愚ぐ|虞ぐ|偶ぐう|遇ぐう|隅ぐう|" +
+"屈くつ|掘くつ|靴くつ|繰くり|桑くわ|勲くん|君くん|訓くん|群ぐん|軍ぐん|郡ぐん|" +
+"刑けい|型けい|契けい|形けい|径けい|恵けい|慶けい|憩けい|掲けい|携けい|敬けい|景けい|渓けい|系けい|経けい|継けい|茎けい|蛍けい|計けい|警けい|軽けい|鶏けい|芸げい|迎げい|" +
+"傑けつ|欠けつ|決けつ|潔けつ|穴けつ|結けつ|血けつ|月げつ|" +
+"件けん|健けん|兼けん|券けん|剣けん|圏けん|堅けん|嫌けん|建けん|憲けん|懸けん|拳けん|検けん|権けん|犬けん|献けん|研けん|絹けん|県けん|肩けん|見けん|謙けん|賢けん|軒けん|遣けん|険けん|顕けん|験けん|" +
+"原げん|厳げん|幻げん|弦げん|減げん|源げん|現げん|玄げん|言げん|限げん|" +
+"古こ|個こ|固こ|故こ|枯こ|湖こ|己こ|庫こ|弧こ|戸こ|呼こ|誇こ|鼓こ|顧こ|互ご|五ご|午ご|呉ご|娯ご|後ご|御ご|悟ご|碁ご|語ご|誤ご|護ご|" +
+"口こう|向こう|后こう|坑こう|好こう|孝こう|工こう|巧こう|幸こう|広こう|康こう|恒こう|慌こう|抗こう|拘こう|控こう|攻こう|更こう|校こう|構こう|江こう|洪こう|港こう|溝こう|甲こう|硬こう|稿こう|紅こう|絞こう|綱こう|耕こう|考こう|肯こう|航こう|荒こう|行こう|衡こう|講こう|貢こう|購こう|郊こう|酵こう|鉱こう|鋼こう|降こう|項こう|香こう|高こう|鴻こう|" +
+"合ごう|剛ごう|号ごう|豪ごう|" +
+"国こく|穀こく|酷こく|黒こく|獄ごく|" +
+"骨こつ|込こみ|今こん|困こん|墾こん|婚こん|恨こん|懇こん|昆こん|根こん|混こん|紺こん|魂こん|" +
+"左さ|佐さ|差さ|査さ|砂さ|詐さ|鎖さ|座ざ|" +
+"再さい|最さい|妻さい|宰さい|彩さい|才さい|採さい|栽さい|歳さい|済さい|災さい|祭さい|斎さい|細さい|菜さい|裁さい|載さい|際さい|" +
+"在ざい|材ざい|罪ざい|財ざい|" +
+"作さく|削さく|咲さく|搾さく|昨さく|策さく|索さく|錯さく|桜さく|" +
+"冊さつ|刷さつ|察さつ|撮さつ|擦さつ|札さつ|殺さつ|雑ざつ|" +
+"三さん|山さん|参さん|惨さん|散さん|桟さん|産さん|算さん|蚕さん|賛さん|酸さん|暫ざん|残ざん|" +
+"四し|仕し|伺し|使し|刺し|司し|史し|嗣し|四し|士し|始し|姉し|姿し|子し|師し|志し|思し|指し|支し|施し|旨し|枝し|止し|死し|氏し|祉し|私し|糸し|紙し|紫し|肢し|脂し|至し|視し|詞し|詩し|試し|誌し|諮し|資し|賜し|雌し|歯し|" +
+"次じ|事じ|似じ|児じ|字じ|寺じ|慈じ|持じ|時じ|滋じ|磁じ|示じ|耳じ|自じ|辞じ|" +
+"式しき|識しき|色しき|七しち|" +
+"質しつ|実じつ|日じつ|" +
+"失しつ|室しつ|湿しつ|漆しつ|疾しつ|執しつ|嫉しつ|" +
+"車しゃ|社しゃ|者しゃ|舎しゃ|射しゃ|斜しゃ|謝しゃ|赦しゃ|邪じゃ|蛇じゃ|" +
+"尺しゃく|借しゃく|若じゃく|弱じゃく|寂じゃく|" +
+"主しゅ|取しゅ|守しゅ|手しゅ|朱しゅ|殊しゅ|狩しゅ|珠しゅ|種しゅ|趣しゅ|酒しゅ|首しゅ|儒じゅ|受じゅ|寿じゅ|授じゅ|樹じゅ|需じゅ|" +
+"収しゅう|周しゅう|宗しゅう|就しゅう|州しゅう|修しゅう|愁しゅう|拾しゅう|秀しゅう|秋しゅう|終しゅう|習しゅう|臭しゅう|舟しゅう|衆しゅう|襲しゅう|醜しゅう|集しゅう|住じゅう|充じゅう|十じゅう|従じゅう|柔じゅう|汁じゅう|渋じゅう|獣じゅう|銃じゅう|" +
+"出しゅつ|述じゅつ|術じゅつ|" +
+"春しゅん|瞬しゅん|准じゅん|循じゅん|旬じゅん|殉じゅん|準じゅん|潤じゅん|盾じゅん|純じゅん|巡じゅん|順じゅん|" +
+"処しょ|初しょ|所しょ|書しょ|庶しょ|暑しょ|署しょ|緒しょ|諸しょ|助じょ|叙じょ|女じょ|序じょ|徐じょ|除じょ|" +
+"傷しょう|勝しょう|匠しょう|升しょう|召しょう|商しょう|唱しょう|奨しょう|宵しょう|将しょう|小しょう|少しょう|尚しょう|床しょう|彰しょう|承しょう|抄しょう|招しょう|掌しょう|昇しょう|昭しょう|晶しょう|松しょう|沼しょう|消しょう|渉しょう|焦しょう|照しょう|症しょう|省しょう|硝しょう|礁しょう|祥しょう|称しょう|章しょう|笑しょう|粧しょう|紹しょう|証しょう|象しょう|賞しょう|鐘しょう|障しょう|" +
+"上じょう|丈じょう|乗じょう|冗じょう|剰じょう|城じょう|場じょう|壌じょう|嬢じょう|常じょう|情じょう|条じょう|浄じょう|状じょう|畳じょう|穣じょう|蒸じょう|譲じょう|醸じょう|錠じょう|" +
+"食しょく|植しょく|殖しょく|飾しょく|職しょく|色しょく|触しょく|嘱しょく|織しょく|" +
+"心しん|伸しん|信しん|侵しん|唇しん|娠しん|寝しん|審しん|慎しん|振しん|新しん|浸しん|深しん|申しん|真しん|神しん|秦しん|紳しん|臣しん|芯しん|薪しん|親しん|診しん|身しん|辛しん|進しん|針しん|震しん|" +
+"人じん|仁じん|尋じん|甚じん|尽じん|腎じん|迅じん|陣じん|" +
+"酢す|図ず|頭ず|" +
+"吹すい|垂すい|帥すい|推すい|水すい|炊すい|睡すい|粋すい|翠すい|衰すい|遂すい|酔すい|錐すい|随ずい|髄ずい|" +
+"崇すう|数すう|枢すう|" +
+"据すえ|杉すぎ|寸すん|" +
+"世せ|瀬せ|畝せ|是ぜ|" +
+"制せい|勢せい|姓せい|征せい|性せい|成せい|政せい|整せい|星せい|晴せい|正せい|清せい|牲せい|生せい|盛せい|精せい|聖せい|声せい|製せい|西せい|誠せい|誓せい|請せい|逝せい|醒せい|青せい|静せい|斉せい|税ぜい|" +
+"石せき|昔せき|席せき|惜せき|戚せき|斥せき|析せき|積せき|籍せき|績せき|責せき|赤せき|跡せき|隻せき|" +
+"切せつ|拙せつ|接せつ|摂せつ|折せつ|設せつ|窃せつ|節せつ|説せつ|雪せつ|絶ぜつ|舌ぜつ|" +
+"先せん|千せん|占せん|宣せん|専せん|尖せん|川せん|戦せん|扇せん|撰せん|栓せん|泉せん|洗せん|染せん|潜せん|旋せん|煎せん|穿せん|箭せん|線せん|繊せん|船せん|薦せん|践せん|選せん|遷せん|鮮せん|前ぜん|善ぜん|漸ぜん|然ぜん|全ぜん|禅ぜん|" +
+"祖そ|素そ|組そ|訴そ|阻そ|礎そ|" +
+"倉そう|創そう|双そう|壮そう|奏そう|層そう|想そう|捜そう|操そう|早そう|曹そう|巣そう|槽そう|燥そう|争そう|相そう|窓そう|総そう|草そう|荘そう|葬そう|藻そう|装そう|走そう|送そう|遭そう|霜そう|騒そう|造ぞう|像ぞう|増ぞう|憎ぞう|臓ぞう|蔵ぞう|贈ぞう|" +
+"即そく|息そく|束そく|測そく|足そく|速そく|俗ぞく|属ぞく|賊ぞく|族ぞく|続ぞく|" +
+"卒そつ|率そつ|" +
+"存そん|孫そん|尊そん|損そん|村そん|" +
+"他た|多た|太た|打た|妥だ|堕だ|惰だ|駄だ|" +
+"体たい|対たい|帯たい|待たい|怠たい|態たい|戴たい|替たい|泰たい|滞たい|胎たい|腿たい|台たい|大だい|代だい|題だい|" +
+"択たく|拓たく|沢たく|卓たく|宅たく|託たく|濯たく|" +
+"達たつ|脱だつ|奪だつ|" +
+"丹たん|単たん|嘆たん|坦たん|担たん|探たん|旦たん|淡たん|炭たん|短たん|端たん|誕たん|鍛たん|団だん|壇だん|弾だん|断だん|暖だん|段だん|男だん|談だん|" +
+"地ち|池ち|知ち|値ち|恥ち|置ち|致ち|" +
+"畜ちく|竹ちく|蓄ちく|築ちく|逐ちく|" +
+"秩ちつ|窒ちつ|" +
+"茶ちゃ|着ちゃく|嫡ちゃく|" +
+"中ちゅう|仲ちゅう|忠ちゅう|抽ちゅう|注ちゅう|昼ちゅう|柱ちゅう|虫ちゅう|鋳ちゅう|駐ちゅう|" +
+"著ちょ|貯ちょ|" +
+"丁ちょう|兆ちょう|帳ちょう|庁ちょう|弔ちょう|張ちょう|彫ちょう|徴ちょう|懲ちょう|挑ちょう|朝ちょう|潮ちょう|町ちょう|眺ちょう|聴ちょう|腸ちょう|蝶ちょう|調ちょう|超ちょう|跳ちょう|長ちょう|頂ちょう|鳥ちょう|" +
+"直ちょく|勅ちょく|" +
+"沈ちん|珍ちん|賃ちん|鎮ちん|陳ちん|" +
+"追つい|痛つう|通つう|" +
+"塚つか|漬つけ|" +
+"定てい|帝てい|底てい|庭てい|廷てい|弟てい|抵てい|提てい|程てい|締てい|艇てい|訂てい|逓てい|邸てい|泥でい|" +
+"的てき|笛てき|適てき|敵てき|摘てき|滴てき|" +
+"鉄てつ|哲てつ|徹てつ|撤てつ|" +
+"天てん|典てん|展てん|店てん|添てん|転てん|点てん|伝でん|殿でん|田でん|電でん|" +
+"都と|土と|度ど|渡ど|努ど|怒ど|奴ど|" +
+"冬とう|刀とう|唐とう|塔とう|島とう|悼とう|投とう|搭とう|東とう|桃とう|棟とう|盗とう|湯とう|灯とう|当とう|痘とう|登とう|等とう|答とう|筒とう|糖とう|統とう|到とう|討とう|透とう|逃とう|闘とう|陶とう|頭とう|騰とう|" +
+"同どう|動どう|堂どう|導どう|童どう|道どう|銅どう|" +
+"得とく|徳とく|特とく|督とく|篤とく|毒どく|独どく|読どく|" +
+"突とつ|届とどけ|" +
+"内ない|" +
+"南なん|難なん|軟なん|" +
+"二に|尼に|肉にく|日にち|入にゅう|乳にゅう|" +
+"任にん|忍にん|認にん|" +
+"熱ねつ|年ねん|念ねん|燃ねん|" +
+"悩のう|濃のう|納のう|能のう|脳のう|農のう|" +
+"波は|派は|破は|婆ば|馬ば|" +
+"拝はい|排はい|敗はい|杯はい|背はい|肺はい|輩はい|配はい|倍ばい|売ばい|梅ばい|買ばい|" +
+"博はく|拍はく|泊はく|白はく|迫はく|舶はく|薄はく|漠ばく|爆ばく|縛ばく|麦ばく|" +
+"八はち|鉢はち|発はつ|髪はつ|伐ばつ|罰ばつ|抜ばつ|閥ばつ|" +
+"判はん|半はん|反はん|帆はん|搬はん|板はん|版はん|犯はん|班はん|畔はん|繁はん|般はん|藩はん|販はん|範はん|煩はん|頒はん|飯はん|番ばん|盤ばん|蛮ばん|万ばん|" +
+"比ひ|否ひ|妃ひ|悲ひ|扉ひ|批ひ|披ひ|碑ひ|秘ひ|費ひ|避ひ|非ひ|飛ひ|彼ひ|美び|備び|微び|鼻び|" +
+"匹ひき|必ひつ|筆ひつ|百ひゃく|氷ひょう|表ひょう|俵ひょう|票ひょう|評ひょう|漂ひょう|標ひょう|苗びょう|秒びょう|病びょう|描びょう|" +
+"品ひん|浜ひん|貧ひん|賓ひん|頻ひん|敏びん|瓶びん|便びん|" +
+"不ふ|付ふ|夫ふ|婦ふ|富ふ|布ふ|府ふ|怖ふ|扶ふ|敷ふ|普ふ|浮ふ|父ふ|符ふ|腐ふ|膚ふ|譜ふ|負ふ|賦ふ|赴ふ|附ふ|侮ぶ|武ぶ|部ぶ|舞ぶ|" +
+"風ふう|封ふう|" +
+"福ふく|副ふく|幅ふく|服ふく|復ふく|複ふく|覆ふく|腹ふく|払ふつ|沸ふつ|仏ぶつ|物ぶつ|" +
+"分ぶん|文ぶん|聞ぶん|" +
+"平へい|兵へい|幣へい|弊へい|柄へい|閉へい|併へい|並へい|陛へい|米べい|" +
+"壁へき|癖へき|別べつ|蔑べつ|" +
+"片へん|編へん|辺へん|返へん|遍へん|変へん|偏へん|勉べん|" +
+"保ほ|舗ほ|補ほ|捕ほ|歩ほ|募ぼ|墓ぼ|暮ぼ|母ぼ|簿ぼ|" +
+"方ほう|法ほう|泡ほう|砲ほう|包ほう|報ほう|奉ほう|宝ほう|峰ほう|崩ほう|抱ほう|放ほう|朋ほう|棒ぼう|望ぼう|某ぼう|冒ぼう|紡ぼう|肪ぼう|膨ぼう|謀ぼう|貿ぼう|防ぼう|暴ぼう|房ぼう|傍ぼう|妨ぼう|忙ぼう|忘ぼう|坊ぼう|帽ぼう|" +
+"北ほく|牧ぼく|墨ぼく|撲ぼく|朴ぼく|木もく|目もく|没ぼつ|" +
+"本ほん|翻ほん|凡ぼん|盆ぼん|" +
+"末まつ|万まん|満まん|漫まん|" +
+"未み|味み|魅み|密みつ|脈みゃく|妙みょう|民みん|眠みん|" +
+"無む|矛む|夢む|霧む|務む|" +
+"名めい|命めい|明めい|迷めい|銘めい|鳴めい|盟めい|" +
+"滅めつ|免めん|面めん|綿めん|" +
+"毛もう|猛もう|盲もう|網もう|耗もう|" +
+"門もん|問もん|紋もん|" +
+"夜や|野や|矢や|厄やく|役やく|約やく|薬やく|訳やく|躍やく|" +
+"油ゆ|愉ゆ|諭ゆ|輸ゆ|唯ゆい|友ゆう|有ゆう|勇ゆう|優ゆう|憂ゆう|猶ゆう|由ゆう|裕ゆう|遊ゆう|郵ゆう|雄ゆう|融ゆう|夕ゆう|" +
+"予よ|余よ|与よ|誉よ|" +
+"要よう|容よう|庸よう|揚よう|揺よう|擁よう|曜よう|様よう|洋よう|溶よう|用よう|窯よう|羊よう|葉よう|腰よう|養よう|踊よう|陽よう|幼よう|妖よう|" +
+"抑よく|欲よく|浴よく|翌よく|翼よく|" +
+"来らい|雷らい|頼らい|絡らく|落らく|酪らく|楽らく|" +
+"乱らん|卵らん|欄らん|濫らん|覧らん|" +
+"利り|吏り|履り|理り|裏り|里り|離り|陸りく|律りつ|率りつ|立りつ|略りゃく|柳りゅう|流りゅう|留りゅう|竜りゅう|粒りゅう|隆りゅう|" +
+"了りょう|両りょう|僚りょう|料りょう|涼りょう|猟りょう|療りょう|糧りょう|良りょう|量りょう|陵りょう|領りょう|力りょく|緑りょく|" +
+"倫りん|厘りん|林りん|臨りん|輪りん|隣りん|" +
+"涙るい|累るい|塁るい|類るい|" +
+"令れい|冷れい|励れい|例れい|礼れい|鈴れい|零れい|霊れい|麗れい|齢れい|暦れき|歴れき|列れつ|劣れつ|烈れつ|裂れつ|恋れん|練れん|連れん|廉れん|" +
+"炉ろ|路ろ|露ろ|老ろう|労ろう|郎ろう|朗ろう|浪ろう|廊ろう|楼ろう|漏ろう|" +
+"録ろく|六ろく|論ろん|" +
+"和わ|話わ|惑わく|枠わく|湾わん";
+
+const KANJI_YOMI = {};
+(function parseKanjiYomi() {
+  for (const entry of KANJI_YOMI_RAW.split('|')) {
+    if (entry.length >= 2) {
+      KANJI_YOMI[entry[0]] = entry.slice(1);
+    }
+  }
+})();
+
+/* ================================================================
+   テキスト→読み解決（漢字対応）
+   ================================================================ */
+let wordMap = {};
+
+function buildWordMap() {
+  wordMap = {};
+  const all = getAllDict();
+  for (const entry of all) {
+    if (!wordMap[entry.word] || entry.word.length > 1) {
+      wordMap[entry.word] = entry.reading;
+    }
+  }
+}
+
+function resolveReading(text) {
+  const result = [];
+  let i = 0;
+  while (i < text.length) {
+    // Try longest word match from dictionary (max 8 chars)
+    let matched = false;
+    const maxLen = Math.min(8, text.length - i);
+    for (let len = maxLen; len >= 2; len--) {
+      const substr = text.substring(i, i + len);
+      if (wordMap[substr]) {
+        result.push(wordMap[substr]);
+        i += len;
+        matched = true;
+        break;
+      }
+    }
+    if (matched) continue;
+
+    const ch = text[i];
+    // Single kanji lookup
+    if (KANJI_YOMI[ch]) {
+      result.push(KANJI_YOMI[ch]);
+    } else {
+      // Pass through (kana, punctuation, etc.)
+      result.push(ch);
+    }
+    i++;
+  }
+  return result.join('');
+}
+
+function extractVowelsFromText(text) {
+  return extractVowels(resolveReading(text));
+}
+
+/* ================================================================
+   ステート管理
+   ================================================================ */
+const STORAGE_KEY = 'sakushi-tool-data';
+let state;
+let builtinDict = [];
+let currentDictTab = 'builtin';
+let currentLyricsId = null;
+let currentMatchLen = 3;
+
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+
+function defaultState() {
+  return { customWords: [], lyrics: [], settings: { defaultMatchLength: 3 } };
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const s = JSON.parse(raw);
+      return {
+        customWords: Array.isArray(s.customWords) ? s.customWords : [],
+        lyrics: Array.isArray(s.lyrics) ? s.lyrics : [],
+        settings: s.settings || { defaultMatchLength: 3 },
+      };
+    }
+  } catch (e) {}
+  return defaultState();
+}
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function getAllDict() {
+  return [...builtinDict, ...state.customWords];
+}
+
+/* ================================================================
+   初期化
+   ================================================================ */
+function init() {
+  builtinDict = BUILTIN_RAW.map(([word, reading]) => ({
+    id: 'b_' + reading,
+    word,
+    reading,
+    vowels: extractVowels(reading),
+    isBuiltin: true,
+  }));
+  state = loadState();
+  // Ensure custom words have vowels computed
+  for (const w of state.customWords) {
+    if (!w.vowels) w.vowels = extractVowels(w.reading);
+  }
+  currentMatchLen = state.settings.defaultMatchLength || 3;
+  buildWordMap();
+  renderMatchSelector();
+  renderLyricsSelector();
+  renderDictList();
+  renderStats();
+}
+
+/* ================================================================
+   ナビゲーション
+   ================================================================ */
+function showSection(name) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.getElementById('sec-' + name).classList.add('active');
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  if (name === 'dict') renderDictList();
+  if (name === 'manage') renderStats();
+}
+
+/* ================================================================
+   Toast / Modal
+   ================================================================ */
+let toastTimer;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
+}
+
+function showModal(html) {
+  document.getElementById('modal-content').innerHTML = html;
+  document.getElementById('modal-overlay').classList.add('show');
+}
+
+function closeModal() {
+  document.getElementById('modal-overlay').classList.remove('show');
+}
+
+/* ================================================================
+   母音表示ヘルパー
+   ================================================================ */
+function vowelHTML(vowels, matchFrom) {
+  if (!vowels) return '';
+  const arr = vowels.split('');
+  const matchStart = matchFrom !== undefined ? arr.length - matchFrom : -1;
+  return arr.map((v, i) => {
+    const cls = 'vowel-char v-' + v + (i >= matchStart && matchStart >= 0 ? ' v-match' : '');
+    return `<span class="${cls}">${v}</span>`;
+  }).join('');
+}
+
+function vowelHTMLSmall(vowels) {
+  if (!vowels) return '';
+  return vowels.split('').map(v =>
+    `<span class="lyrics-vowel-char v-${v}">${v}</span>`
+  ).join('');
+}
+
+function esc(str) {
+  const d = document.createElement('div');
+  d.textContent = str;
+  return d.innerHTML;
+}
+
+/* ================================================================
+   韻検索
+   ================================================================ */
+function renderMatchSelector() {
+  const el = document.getElementById('match-selector');
+  let html = '';
+  for (let n = 2; n <= 7; n++) {
+    const active = n === currentMatchLen ? ' active' : '';
+    html += `<button class="match-btn${active}" onclick="setMatchLen(${n})">${n}母音</button>`;
+  }
+  el.innerHTML = html;
+}
+
+function setMatchLen(n) {
+  currentMatchLen = n;
+  renderMatchSelector();
+  const input = document.getElementById('rhyme-input').value.trim();
+  if (input) doSearch();
+}
+
+function onRhymeInput() {
+  const input = document.getElementById('rhyme-input').value.trim();
+  const vowels = extractVowelsFromText(input);
+  document.getElementById('rhyme-vowel-preview').innerHTML = vowelHTML(vowels);
+}
+
+function doSearch() {
+  const input = document.getElementById('rhyme-input').value.trim();
+  if (!input) { toast('テキストを入力してください'); return; }
+  const inputVowels = extractVowelsFromText(input);
+  if (inputVowels.length < currentMatchLen) {
+    toast(`母音が${currentMatchLen}個以上必要です（現在: ${inputVowels.length}個）`);
+    return;
+  }
+  const targetSuffix = inputVowels.slice(-currentMatchLen);
+  const allDict = getAllDict();
+  const results = [];
+  for (const entry of allDict) {
+    if (entry.reading === input) continue;
+    if (entry.vowels.length < currentMatchLen) continue;
+    const entrySuffix = entry.vowels.slice(-currentMatchLen);
+    if (entrySuffix !== targetSuffix) continue;
+    // Calculate extended match
+    let extMatch = currentMatchLen;
+    for (let len = currentMatchLen + 1; len <= Math.min(inputVowels.length, entry.vowels.length); len++) {
+      if (inputVowels.slice(-len) === entry.vowels.slice(-len)) {
+        extMatch = len;
+      } else break;
+    }
+    results.push({ ...entry, matchLength: extMatch });
+  }
+  results.sort((a, b) => {
+    if (b.matchLength !== a.matchLength) return b.matchLength - a.matchLength;
+    return a.reading.localeCompare(b.reading, 'ja');
+  });
+  renderResults(results, inputVowels);
+}
+
+function renderResults(results, inputVowels) {
+  const infoEl = document.getElementById('rhyme-results-info');
+  const listEl = document.getElementById('rhyme-results');
+  infoEl.style.display = 'block';
+  if (results.length === 0) {
+    infoEl.textContent = '一致する単語が見つかりませんでした';
+    listEl.innerHTML = '<div class="empty-state">一致数を減らすか、辞書に単語を追加してみてください</div>';
+    return;
+  }
+  infoEl.textContent = `${results.length}件ヒット`;
+  listEl.innerHTML = results.map(r => `
+    <div class="result-item" onclick="copyWord('${esc(r.word)}')">
+      <div>
+        <span class="result-word">${esc(r.word)}</span>
+        <span class="result-reading">(${esc(r.reading)})</span>
+        <div class="vowel-display" style="margin-top:4px;">
+          ${vowelHTML(r.vowels, r.matchLength)}
+        </div>
+      </div>
+      <div class="result-right">
+        <span class="match-badge">${r.matchLength}母音</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+function copyWord(word) {
+  navigator.clipboard.writeText(word).then(() => toast(`「${word}」をコピーしました`));
+}
+
+/* ================================================================
+   歌詞エディタ
+   ================================================================ */
+function renderLyricsSelector() {
+  const sel = document.getElementById('lyrics-selector');
+  let html = '<option value="">-- 選択 --</option>';
+  for (const l of state.lyrics) {
+    const selected = l.id === currentLyricsId ? ' selected' : '';
+    html += `<option value="${l.id}"${selected}>${esc(l.title || '無題')}</option>`;
+  }
+  sel.innerHTML = html;
+}
+
+function onLyricsSelect() {
+  const id = document.getElementById('lyrics-selector').value;
+  if (!id) {
+    currentLyricsId = null;
+    document.getElementById('lyrics-title').value = '';
+    document.getElementById('lyrics-text').value = '';
+    onLyricsInput();
+    return;
+  }
+  const lyrics = state.lyrics.find(l => l.id === id);
+  if (!lyrics) return;
+  currentLyricsId = id;
+  document.getElementById('lyrics-title').value = lyrics.title || '';
+  document.getElementById('lyrics-text').value = lyrics.text || '';
+  onLyricsInput();
+}
+
+function newLyrics() {
+  currentLyricsId = null;
+  document.getElementById('lyrics-selector').value = '';
+  document.getElementById('lyrics-title').value = '';
+  document.getElementById('lyrics-text').value = '';
+  onLyricsInput();
+  toast('新規歌詞プロジェクト');
+}
+
+function saveLyrics() {
+  const title = document.getElementById('lyrics-title').value.trim() || '無題';
+  const text = document.getElementById('lyrics-text').value;
+  if (!text.trim()) { toast('歌詞を入力してください'); return; }
+  const now = Date.now();
+  if (currentLyricsId) {
+    const idx = state.lyrics.findIndex(l => l.id === currentLyricsId);
+    if (idx >= 0) {
+      state.lyrics[idx].title = title;
+      state.lyrics[idx].text = text;
+      state.lyrics[idx].updated = now;
+    }
+  } else {
+    const id = uid();
+    state.lyrics.push({ id, title, text, created: now, updated: now });
+    currentLyricsId = id;
+  }
+  saveState();
+  renderLyricsSelector();
+  toast('保存しました');
+}
+
+function deleteLyrics() {
+  if (!currentLyricsId) { toast('削除する歌詞がありません'); return; }
+  if (!confirm('この歌詞を削除しますか？')) return;
+  state.lyrics = state.lyrics.filter(l => l.id !== currentLyricsId);
+  currentLyricsId = null;
+  saveState();
+  document.getElementById('lyrics-title').value = '';
+  document.getElementById('lyrics-text').value = '';
+  renderLyricsSelector();
+  onLyricsInput();
+  toast('削除しました');
+}
+
+const LABEL_RE = /^【(.+?)】$/;
+
+function onLyricsInput() {
+  const text = document.getElementById('lyrics-text').value;
+  const pane = document.getElementById('lyrics-vowel-pane');
+  if (!text.trim()) {
+    pane.innerHTML = '<div class="empty-state" style="padding:20px;">入力すると母音パターンが表示されます</div>';
+    return;
+  }
+  const lines = text.split('\n');
+  const lineData = lines.map(line => {
+    const labelMatch = line.trim().match(LABEL_RE);
+    return {
+      text: line,
+      vowels: labelMatch ? '' : extractVowelsFromText(line),
+      label: labelMatch ? labelMatch[1] : null,
+    };
+  });
+  // Group non-label lines by matching trailing vowels (2+ vowels)
+  const suffixCount = {};
+  for (const ld of lineData) {
+    if (ld.label || ld.vowels.length < 2) continue;
+    const suffix = ld.vowels.slice(-2);
+    suffixCount[suffix] = (suffixCount[suffix] || 0) + 1;
+  }
+  let groupIdx = 0;
+  const suffixToGroup = {};
+  for (const [suffix, count] of Object.entries(suffixCount)) {
+    if (count >= 2) {
+      groupIdx++;
+      suffixToGroup[suffix] = ((groupIdx - 1) % 5) + 1;
+    }
+  }
+  const lineGroups = lineData.map(ld => {
+    if (ld.label || ld.vowels.length < 2) return 0;
+    return suffixToGroup[ld.vowels.slice(-2)] || 0;
+  });
+
+  pane.innerHTML = lineData.map((ld, i) => {
+    if (ld.label) {
+      return `<div class="lyrics-section-header">${esc(ld.label)}</div>`;
+    }
+    const groupClass = lineGroups[i] ? ` rhyme-group-${lineGroups[i]}` : '';
+    return `<div class="lyrics-vowel-line${groupClass}">${
+      ld.vowels ? vowelHTMLSmall(ld.vowels) : '<span style="color:var(--text-muted);">-</span>'
+    }</div>`;
+  }).join('');
+}
+
+/* ================================================================
+   セクションラベル挿入
+   ================================================================ */
+function insertLabel(name) {
+  const ta = document.getElementById('lyrics-text');
+  const start = ta.selectionStart;
+  const end = ta.selectionEnd;
+  const text = ta.value;
+  const label = `【${name}】`;
+  // Insert on its own line
+  let insert = label;
+  if (start > 0 && text[start - 1] !== '\n') insert = '\n' + insert;
+  insert += '\n';
+  ta.value = text.slice(0, start) + insert + text.slice(end);
+  const newPos = start + insert.length;
+  ta.selectionStart = ta.selectionEnd = newPos;
+  ta.focus();
+  onLyricsInput();
+}
+
+function insertCustomLabel() {
+  const name = prompt('ラベル名を入力:');
+  if (name && name.trim()) insertLabel(name.trim());
+}
+
+/* ================================================================
+   歌詞共有
+   ================================================================ */
+async function shareLyrics() {
+  const title = document.getElementById('lyrics-title').value.trim() || '無題';
+  const text = document.getElementById('lyrics-text').value;
+  if (!text.trim()) { toast('共有する歌詞がありません'); return; }
+  const data = { title, text, shared: new Date().toISOString(), type: 'sakushi-lyrics' };
+  const json = JSON.stringify(data);
+  // Try Web Share API first (mobile)
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: `歌詞: ${title}`, text: json });
+      toast('共有しました');
+      return;
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+    }
+  }
+  // Fallback: copy to clipboard
+  try {
+    await navigator.clipboard.writeText(json);
+    toast('歌詞データをクリップボードにコピーしました（他デバイスに貼り付けて読み込めます）');
+  } catch (e) {
+    toast('コピーに失敗しました');
+  }
+}
+
+async function importLyricsFromClipboard() {
+  try {
+    const text = await navigator.clipboard.readText();
+    let data;
+    try { data = JSON.parse(text); } catch (e) {
+      // If not JSON, treat as plain lyrics text
+      document.getElementById('lyrics-text').value = text;
+      onLyricsInput();
+      toast('テキストとして読み込みました');
+      return;
+    }
+    if (data.type === 'sakushi-lyrics') {
+      document.getElementById('lyrics-title').value = data.title || '';
+      document.getElementById('lyrics-text').value = data.text || '';
+      onLyricsInput();
+      toast('歌詞を読み込みました');
+    } else if (data.type === 'sakushi-tool') {
+      toast('これは全体データです。管理タブからインポートしてください');
+    } else {
+      document.getElementById('lyrics-text').value = text;
+      onLyricsInput();
+      toast('テキストとして読み込みました');
+    }
+  } catch (e) {
+    toast('クリップボードの読み込みに失敗しました');
+  }
+}
+
+/* ================================================================
+   辞書管理
+   ================================================================ */
+function showDictTab(tab) {
+  currentDictTab = tab;
+  document.querySelectorAll('.dict-tab').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  document.getElementById('dict-add-form').style.display = tab === 'user' ? 'block' : 'none';
+  renderDictList();
+}
+
+function renderDictList() {
+  const filter = (document.getElementById('dict-filter').value || '').trim().toLowerCase();
+  const list = currentDictTab === 'builtin' ? builtinDict : state.customWords;
+  const filtered = filter
+    ? list.filter(w => w.word.toLowerCase().includes(filter) || w.reading.includes(filter))
+    : list;
+  const countEl = document.getElementById('dict-count');
+  countEl.textContent = `${filtered.length} / ${list.length} 件`;
+  const listEl = document.getElementById('dict-list');
+  if (filtered.length === 0) {
+    listEl.innerHTML = '<div class="empty-state">単語がありません</div>';
+    return;
+  }
+  // Show max 200 for performance
+  const display = filtered.slice(0, 200);
+  listEl.innerHTML = display.map(w => `
+    <div class="dict-item">
+      <div class="dict-item-info">
+        <span class="dict-item-word">${esc(w.word)}</span>
+        <span class="dict-item-reading">(${esc(w.reading)})</span>
+        <div class="dict-item-vowels">${vowelHTMLSmall(w.vowels)}</div>
+      </div>
+      ${w.isBuiltin ? '' : `<button class="btn btn-danger btn-sm" onclick="deleteUserWord('${w.id}')" style="padding:4px 10px;min-height:auto;">削除</button>`}
+    </div>
+  `).join('') + (filtered.length > 200 ? `<div class="empty-state">他 ${filtered.length - 200} 件（フィルタで絞り込んでください）</div>` : '');
+}
+
+function addUserWord() {
+  const word = document.getElementById('dict-new-word').value.trim();
+  const reading = document.getElementById('dict-new-reading').value.trim();
+  const tag = document.getElementById('dict-new-tag').value.trim();
+  if (!word || !reading) { toast('単語と読みを入力してください'); return; }
+  const vowels = extractVowels(reading);
+  if (!vowels) { toast('有効なひらがな/カタカナを読みに入力してください'); return; }
+  // Check duplicate
+  const all = getAllDict();
+  if (all.some(w => w.word === word && w.reading === reading)) {
+    toast('この単語は既に登録されています');
+    return;
+  }
+  state.customWords.push({
+    id: uid(),
+    word,
+    reading,
+    vowels,
+    tags: tag ? [tag] : [],
+    isBuiltin: false,
+  });
+  saveState();
+  buildWordMap();
+  document.getElementById('dict-new-word').value = '';
+  document.getElementById('dict-new-reading').value = '';
+  document.getElementById('dict-new-tag').value = '';
+  renderDictList();
+  toast(`「${word}」を追加しました`);
+}
+
+function deleteUserWord(id) {
+  state.customWords = state.customWords.filter(w => w.id !== id);
+  saveState();
+  buildWordMap();
+  renderDictList();
+  toast('削除しました');
+}
+
+/* ================================================================
+   データ管理
+   ================================================================ */
+function renderStats() {
+  const el = document.getElementById('stats-grid');
+  el.innerHTML = `
+    <div class="stat-card">
+      <div class="stat-value">${builtinDict.length + state.customWords.length}</div>
+      <div class="stat-label">辞書単語数（組込: ${builtinDict.length} / ユーザー: ${state.customWords.length}）</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value">${state.lyrics.length}</div>
+      <div class="stat-label">歌詞プロジェクト数</div>
+    </div>
+  `;
+}
+
+function getExportData() {
+  return {
+    version: 1,
+    type: 'sakushi-tool',
+    exported: new Date().toISOString(),
+    customWords: state.customWords,
+    lyrics: state.lyrics,
+    settings: state.settings,
+  };
+}
+
+function exportJSON() {
+  const data = getExportData();
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `sakushi-tool-${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  toast('エクスポートしました');
+}
+
+function importJSON(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (data.type !== 'sakushi-tool') {
+        toast('このファイルは韻踏みツールのデータではありません');
+        return;
+      }
+      const wc = (data.customWords || []).length;
+      const lc = (data.lyrics || []).length;
+      if (!confirm(`単語 ${wc} 件、歌詞 ${lc} 件をインポートします。\n既存データに追加されます。よろしいですか？`)) return;
+      state.customWords.push(...(data.customWords || []));
+      state.lyrics.push(...(data.lyrics || []));
+      // Deduplicate by id
+      const seenW = new Set();
+      state.customWords = state.customWords.filter(w => {
+        if (seenW.has(w.id)) return false;
+        seenW.add(w.id);
+        return true;
+      });
+      const seenL = new Set();
+      state.lyrics = state.lyrics.filter(l => {
+        if (seenL.has(l.id)) return false;
+        seenL.add(l.id);
+        return true;
+      });
+      // Ensure vowels
+      for (const w of state.customWords) {
+        if (!w.vowels) w.vowels = extractVowels(w.reading);
+      }
+      saveState();
+      buildWordMap();
+      renderLyricsSelector();
+      renderDictList();
+      renderStats();
+      toast('インポートしました');
+    } catch (err) {
+      toast('ファイルの読み込みに失敗しました');
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+
+async function copyToClipboard() {
+  try {
+    const data = getExportData();
+    await navigator.clipboard.writeText(JSON.stringify(data));
+    toast('クリップボードにコピーしました');
+  } catch (e) {
+    toast('コピーに失敗しました');
+  }
+}
+
+async function pasteFromClipboard() {
+  try {
+    const text = await navigator.clipboard.readText();
+    const data = JSON.parse(text);
+    if (data.type !== 'sakushi-tool') {
+      toast('韻踏みツールのデータではありません');
+      return;
+    }
+    const wc = (data.customWords || []).length;
+    const lc = (data.lyrics || []).length;
+    if (!confirm(`単語 ${wc} 件、歌詞 ${lc} 件をインポートします。\nよろしいですか？`)) return;
+    state.customWords.push(...(data.customWords || []));
+    state.lyrics.push(...(data.lyrics || []));
+    const seenW = new Set();
+    state.customWords = state.customWords.filter(w => {
+      if (seenW.has(w.id)) return false;
+      seenW.add(w.id);
+      return true;
+    });
+    const seenL = new Set();
+    state.lyrics = state.lyrics.filter(l => {
+      if (seenL.has(l.id)) return false;
+      seenL.add(l.id);
+      return true;
+    });
+    for (const w of state.customWords) {
+      if (!w.vowels) w.vowels = extractVowels(w.reading);
+    }
+    saveState();
+    buildWordMap();
+    renderLyricsSelector();
+    renderDictList();
+    renderStats();
+    toast('インポートしました');
+  } catch (e) {
+    toast('読み込みに失敗しました');
+  }
+}
+
+function clearUserDict() {
+  if (!confirm('ユーザー辞書をすべて削除しますか？')) return;
+  state.customWords = [];
+  saveState();
+  renderDictList();
+  renderStats();
+  toast('ユーザー辞書を削除しました');
+}
+
+function clearLyrics() {
+  if (!confirm('歌詞をすべて削除しますか？')) return;
+  state.lyrics = [];
+  currentLyricsId = null;
+  saveState();
+  renderLyricsSelector();
+  document.getElementById('lyrics-title').value = '';
+  document.getElementById('lyrics-text').value = '';
+  onLyricsInput();
+  renderStats();
+  toast('歌詞を削除しました');
+}
+
+function clearAll() {
+  if (!confirm('すべてのデータを削除しますか？\nこの操作は元に戻せません。')) return;
+  state = defaultState();
+  currentLyricsId = null;
+  saveState();
+  renderLyricsSelector();
+  document.getElementById('lyrics-title').value = '';
+  document.getElementById('lyrics-text').value = '';
+  onLyricsInput();
+  renderDictList();
+  renderStats();
+  toast('すべて削除しました');
+}
+
+/* ================================================================
+   起動
+   ================================================================ */
+init();
+</script>
+</body>
+</html>
